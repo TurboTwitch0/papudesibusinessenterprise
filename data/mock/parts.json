@@ -1,9 +1,9 @@
 {
   "currency": "USD",
   "hubs": [
-    { "hub_id": "DAL", "name": "Dallas, TX" },
-    { "hub_id": "MEM", "name": "Memphis, TN" },
-    { "hub_id": "PHX", "name": "Phoenix, AZ" }
+    { "hub_id": "DAL", "name": "Dallas, TX", "express_minutes": 20 },
+    { "hub_id": "MEM", "name": "Memphis, TN", "express_minutes": 15 },
+    { "hub_id": "PHX", "name": "Phoenix, AZ", "express_minutes": 25 }
   ],
   "parts": [
     {
@@ -13,7 +13,13 @@
       "category": "oil_filter",
       "price_cents": 4895,
       "fits": [
-        { "make": "Freightliner", "model": "Cascadia", "from": 2020, "to": 2025 },
+        {
+          "make": "Freightliner",
+          "model": "Cascadia",
+          "from": 2020,
+          "to": 2025,
+          "engines": ["Detroit DD15", "Detroit DD13"]
+        },
         { "make": "Kenworth", "model": "T680", "from": 2021, "to": 2024 }
       ],
       "stock": { "DAL": 18, "MEM": 5, "PHX": 8 }
@@ -32,13 +38,14 @@
     },
     {
       "sku": "AF-2250",
+      "sourcing": "OEM",
       "name": "Air filter",
       "aliases": ["air filters", "engine air filter", "intake filter", "air cleaner"],
       "category": "air_filter",
       "price_cents": 7900,
       "fits": [
         { "make": "Freightliner", "model": "Cascadia", "from": 2020, "to": 2025 },
-        { "make": "Volvo", "model": "VNL 760", "from": 2020, "to": 2023 },
+        { "make": "Volvo", "model": "VNL 760", "from": 2020, "to": 2023, "verify_vin": true },
         { "make": "Kenworth", "model": "T680", "from": 2021, "to": 2024 }
       ],
       "stock": { "DAL": 9, "MEM": 3, "PHX": 10 }
@@ -49,9 +56,7 @@
       "aliases": ["headlights", "head light", "headlamp", "headlamps", "headlight assembly"],
       "category": "lighting",
       "price_cents": 24995,
-      "fits": [
-        { "make": "Freightliner", "model": "Cascadia", "from": 2021, "to": 2025 }
-      ],
+      "fits": [{ "make": "Freightliner", "model": "Cascadia", "from": 2021, "to": 2025 }],
       "stock": { "DAL": 3, "MEM": 0, "PHX": 2 }
     },
     {
@@ -102,6 +107,20 @@
         { "make": "Kenworth", "model": "T680", "from": 2021, "to": 2024 }
       ],
       "stock": { "DAL": 2, "MEM": 0, "PHX": 3 }
+    },
+    {
+      "sku": "AM-2250",
+      "name": "Aftermarket air filter",
+      "aliases": ["aftermarket air filters", "replacement intake element"],
+      "category": "air_filter",
+      "sourcing": "Aftermarket",
+      "price_cents": 5450,
+      "fits": [
+        { "make": "Freightliner", "model": "Cascadia", "from": 2020, "to": 2025 },
+        { "make": "Volvo", "model": "VNL 760", "from": 2020, "to": 2023 },
+        { "make": "Kenworth", "model": "T680", "from": 2021, "to": 2024 }
+      ],
+      "stock": { "DAL": 7, "MEM": 2, "PHX": 5 }
     }
   ]
 }

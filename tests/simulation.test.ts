@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { data } from "../src/mock/data";
 import { selectDemo } from "../src/mock/fixtures";
+import { readPartLabel } from "../src/mock/label";
+import { coverageLabel, lineFor, pickupLabel, restoreLines } from "../src/mock/worklist";
 import { requiredRecord } from "../src/mock/selection";
 import { restoreOrders } from "../src/mock/session";
 import {
@@ -37,7 +39,7 @@ test("handle names, aliases, canonical or compact SKUs, unknown and ambiguous re
   for (const q of ["oil filter", "Is an OIL FILTER covered?", "of-1842", "OF1842", "lube filter"]) {
     assert.deepEqual(match(q), [oil]);
   }
-  assert.deepEqual(match("filter"), [oil, "AF-2250", "FF-8490"]);
+  assert.deepEqual(match("filter"), [oil, "AF-2250", "FF-8490", "AM-2250"]);
   assert.deepEqual(match("oil filter or brakes"), [oil, brakes]);
   assert.deepEqual(match("ALT-160"), []);
   assert.deepEqual(match("of-18423"), []);
@@ -164,4 +166,61 @@ test("session restore filters invalid, duplicate, stale and foreign orders", () 
   assert.deepEqual(restoreOrders(fleet, paid), paid);
   assert.deepEqual(restoreOrders(fleet, [{ ...draft[0], total_cents: 2 }]), []);
   assert.deepEqual(restoreOrders(pioneer.fleet, paid), []);
+});
+
+test("local label reading accepts only complete SKUs in this fleet, preserves alternatives and rejects fragments", () => {
+  const matched = (text: string) => readPartLabel(text, fleet.parts).map((p) => p.sku);
+  assert.deepEqual(matched("Item BP—47O7   Qty 1"), [brakes]);
+  assert.deepEqual(matched("bp4707 / BP-4707"), [brakes]);
+  assert.deepEqual(matched("oil filter, OF-I842 and BP 4707"), [oil, brakes]);
+  assert.deepEqual(matched("XBPP-4707 BP-47077 BP-4707X ALT-160 BP-47"), []);
+  assert.equal(readPartLabel("ALT-160", pioneer.fleet.parts)[0]?.sku, "ALT-160");
+});
+
+test("saved items and simulated review requests stay scoped to the truck and fleet, with no stock holds", () => {
+  const expected = requiredRecord(lineFor(quote(oil)));
+  assert.equal(expected.action, "saved");
+  const review = requiredRecord(lineFor(quote("AF-2250")));
+  assert.equal(review.action, "approval");
+  const alternate = requiredRecord(selectDemo(data, { unit_number: "6174", priority: "roadside" }));
+  assert.equal(alternate.selection.hub_id, "MEM");
+  const lookup = (sku: string) => requiredRecord(quotePart(fleet, alternate.selection, sku, []));
+  const verify = requiredRecord(lineFor(lookup("AF-2250")));
+  assert.equal(verify.action, "vin");
+  assert.equal(verify.context.priority, "roadside");
+  assert.equal(coverageLabel(lookup(brakes), fleet), "Manager approval");
+  assert.equal(pickupLabel(lookup("FF-8490")), "Priority · 15 min");
+  assert.equal(lineFor(lookup(oil)), null);
+  assert.equal(lineFor(quote("BAT-31")), null);
+  const records = [
+    expected,
+    review,
+    verify,
+    expected,
+    { ...review, action: "saved" },
+    { ...verify, context: { ...verify.context, unit_number: "4821" } },
+    null,
+  ];
+  assert.deepEqual(restoreLines(fleet, records), [expected, review, verify]);
+  assert.deepEqual(restoreLines(pioneer.fleet, records), []);
+  assert.equal(quote(oil).stock.available, 18);
+  assert.equal(selectDemo(data, { priority: "rushed" }), null);
+});
+
+test("fitment uses engine restrictions and preapproval limits use the fleet portion only", () => {
+  const current = quote(oil);
+  assert.equal(fitsTruck(current.part, { ...current.truck, engine: "Different engine" }), false);
+  const cap = (cents: number) =>
+    requiredRecord(
+      quotePart(
+        { ...fleet, trucks: [{ ...current.truck, preapproval_cents: cents }] },
+        selection,
+        brakes,
+        [],
+      ),
+    );
+  assert.equal(cap(14950).due, 3500);
+  assert.equal(cap(14949).due, null);
+  assert.equal(cap(14949).overLimit, true);
+  assert.equal(cap(14949).canOrder, false);
 });

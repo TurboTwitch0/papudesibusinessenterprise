@@ -1,0 +1,1457 @@
+/* App navigation */
+.site-header {
+  background: var(--paper);
+  border-bottom: 1px solid var(--line);
+}
+.header-inner {
+  display: flex;
+  align-items: center;
+  gap: 22px;
+  height: 72px;
+  width: var(--layout);
+  margin-inline: auto;
+}
+.brand,
+.wordmark,
+.site-header nav,
+.site-header :where(nav) button,
+.profile,
+.mode,
+.order-count {
+  display: flex;
+  align-items: center;
+}
+.brand,
+.profile {
+  min-height: 44px;
+}
+.wordmark {
+  gap: 7px;
+  font: 800 26px / 1 var(--display);
+  letter-spacing: -0.06em;
+  white-space: nowrap;
+}
+.wordmark > :where(span) > span {
+  font-weight: 600;
+}
+.wordmark svg {
+  color: var(--accent);
+  width: 39px;
+  height: auto;
+}
+.site-header nav {
+  height: 100%;
+  gap: 30px;
+  margin-left: 28px;
+}
+.site-header :where(nav) button {
+  position: relative;
+  gap: 8px;
+  height: 100%;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  padding-inline: 2px;
+}
+.site-header :where(nav) button:where([aria-current], :hover) {
+  color: var(--ink);
+}
+.site-header :where(nav button[aria-current]) > svg {
+  color: var(--accent);
+}
+.site-header nav button[aria-current]::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 -1px;
+  height: 3px;
+  background: var(--accent);
+  border-radius: 3px 3px 0 0;
+}
+.order-count {
+  justify-content: center;
+  min-width: 21px;
+  height: 21px;
+  border-radius: 18px;
+  padding: 0 6px;
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+  background: var(--subtle);
+}
+.order-count.has-items {
+  color: white;
+  background: #bf3d06;
+}
+.theme-button {
+  margin-left: auto;
+  border-radius: 50%;
+}
+.profile {
+  gap: 10px;
+}
+.profile > svg {
+  color: var(--muted);
+}
+.mode {
+  gap: 5px;
+  color: var(--muted);
+  font-weight: 550;
+  font-size: 12px;
+  border-radius: 24px;
+  padding: 6px 12px;
+  background: var(--subtle);
+  margin-right: 10px;
+}
+.avatar {
+  color: white;
+  background: #202c3d;
+  width: 37px;
+  height: 37px;
+  border-radius: 50%;
+  font-size: 13px;
+  font-weight: 650;
+}
+.shell {
+  width: var(--layout);
+  margin: 24px auto 0;
+  padding-bottom: max(12px, env(safe-area-inset-bottom));
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+footer {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 12px;
+  justify-content: center;
+  margin-top: 16px;
+}
+
+/* Active unit */
+.truck-banner {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  align-items: stretch;
+  min-height: 190px;
+  color: white;
+  background: #121d2e;
+  overflow: hidden;
+  border-radius: 19px;
+}
+.truck-photo {
+  position: absolute;
+  z-index: -2;
+  inset: 0 -4% 0 0;
+}
+.truck-photo img {
+  object-fit: cover;
+  object-position: 60% 58%;
+}
+.truck-banner::before {
+  position: absolute;
+  inset: 0;
+  content: "";
+  z-index: -1;
+  background: linear-gradient(
+    95deg,
+    #101b2a 10%,
+    #101b2af2 24%,
+    #101b2aa6 48%,
+    #101b2a10 68%,
+    transparent 89%
+  );
+}
+.truck-details {
+  padding: 22px 32px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-start;
+}
+.truck-eyebrow,
+.truck-title,
+.edit-truck,
+.truck-meta,
+.truck-meta > span,
+.truck-specs,
+.truck-specs > span,
+.roadside {
+  display: flex;
+  align-items: center;
+}
+.truck-eyebrow {
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  font-size: 11px;
+  font-weight: 700;
+  color: #e4e9f0;
+  gap: 8px;
+}
+.truck-eyebrow svg {
+  color: #ff8245;
+  stroke-width: 2.2;
+}
+.truck-title {
+  display: block;
+  text-align: left;
+  width: fit-content;
+  margin-top: 9px;
+  font: 800 clamp(24px, 2.5vw, 34px) / 1.15 var(--display);
+  letter-spacing: -0.038em;
+}
+.truck-model {
+  white-space: nowrap;
+}
+.edit-truck {
+  display: inline-flex;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  vertical-align: middle;
+  margin: -4px 0 0 12px;
+  border: 1px solid #ffffff54;
+  background: #ffffff1a;
+  border-radius: 50%;
+  transition: background-color 0.18s;
+}
+.truck-title:hover .edit-truck {
+  background: #ffffff3a;
+}
+.truck-meta {
+  gap: 15px;
+  margin-top: 10px;
+  font-size: 14px;
+  color: #f2f5fb;
+  font-weight: 500;
+}
+.truck-meta > span {
+  gap: 7px;
+}
+.truck-meta > span + span::before {
+  content: "";
+  width: 1px;
+  height: 1em;
+  margin-right: 8px;
+  background: #ffffff50;
+}
+.truck-specs {
+  gap: 8px;
+  margin-top: 15px;
+  flex-wrap: wrap;
+}
+.truck-specs > span {
+  gap: 6px;
+  min-height: 27px;
+  padding: 4px 10px;
+  font-size: 12px;
+  line-height: 1.25;
+  font-weight: 550;
+  color: #f2f5fc;
+  background: #ffffff14;
+  border: 1px solid #ffffff26;
+  border-radius: 7px;
+  white-space: nowrap;
+}
+.truck-specs svg {
+  color: #e0e6ef;
+}
+.truck-specs .limit {
+  color: #d2f9ec;
+  background: #18423bcb;
+  border-color: #a9f2d638;
+}
+.truck-specs :where(.limit) svg {
+  color: #79e0b3;
+}
+.roadside {
+  flex-shrink: 0;
+  gap: 7px;
+  font-size: 13px;
+  min-height: 36px;
+  padding: 7px 10px 7px 12px;
+  letter-spacing: -0.01em;
+  font-weight: 630;
+  border-radius: 30px;
+  background: var(--subtle);
+  border: 1px solid var(--line);
+}
+.truck-banner .roadside {
+  position: absolute;
+  right: 18px;
+  top: 17px;
+  background: #101c2cdb;
+  color: white;
+  border-color: #ffffff36;
+  backdrop-filter: blur(9px);
+}
+.roadside > svg {
+  color: var(--link);
+}
+:where(.truck-banner) .roadside > svg {
+  color: #ffb35d;
+}
+.switch-track {
+  display: block;
+  border-radius: 20px;
+  background: #657285;
+  width: 29px;
+  height: 17px;
+  padding: 3px;
+  margin-left: 2px;
+  transition: background-color 0.2s;
+}
+.switch-track::after {
+  content: "";
+  display: block;
+  background: white;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  box-shadow: 0 1px 2px #15223635;
+  transition: transform 0.2s;
+}
+.roadside[aria-checked="true"] .switch-track {
+  background: #f55a22;
+}
+.roadside[aria-checked="true"] .switch-track::after {
+  transform: translateX(12px);
+}
+.roadside[aria-checked="true"] {
+  border-color: #ff985e;
+  color: var(--link);
+}
+.truck-banner .roadside[aria-checked="true"] {
+  background: #482719f5;
+  color: #ffe0c1;
+  border-color: #ff985e;
+}
+
+.truck-title:focus-visible,
+.truck-banner .roadside:focus-visible {
+  outline-color: #ffb386;
+}
+
+/* Fitment cards */
+.popular-head {
+  margin: 16px 0 10px;
+}
+.popular-head h1 {
+  font-size: 21px;
+  letter-spacing: -0.035em;
+}
+.popular-head .text-button {
+  font-size: 14px;
+  gap: 7px;
+  min-height: 36px;
+}
+.popular-parts {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+}
+.rail-controls {
+  display: none;
+}
+.part-card {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  box-shadow: var(--card-shadow);
+  border-radius: 17px;
+  padding: 0 16px 15px;
+  transition:
+    box-shadow 0.2s,
+    border-color 0.2s,
+    transform 0.2s;
+}
+.part-lookup {
+  display: flex;
+  flex-direction: column;
+  text-align: left;
+  align-items: stretch;
+  gap: 4px;
+  border-radius: 14px;
+}
+.part-media {
+  order: -1;
+  display: flex;
+  position: relative;
+  height: 118px;
+  justify-content: center;
+  align-items: center;
+  margin: 0 -16px 6px;
+  border-radius: 16px 16px 0 0;
+  background: linear-gradient(140deg, #f8fafc, #f1f4f8);
+  border-bottom: 1px solid var(--line);
+}
+.part-media .part-photo {
+  width: 102px;
+  transition: transform 0.23s ease-out;
+  transform: translateY(7px);
+}
+.fit-tag,
+.stock-tag {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  white-space: nowrap;
+  line-height: 1.2;
+  font-weight: 630;
+  font-size: 11.5px;
+  letter-spacing: -0.01em;
+  min-height: 23px;
+  padding: 3px 7px;
+  border-radius: 7px;
+}
+.fit-tag {
+  color: var(--good);
+  background: var(--green-bg);
+}
+.fit-tag svg,
+.stock-tag svg {
+  stroke-width: 2.3px;
+}
+.stock-tag {
+  color: #39495a;
+  background: #ffffffdc;
+}
+.stock-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #179369;
+}
+.fit-tag.verify,
+.stock-tag.low {
+  background: var(--amber-bg);
+  color: #8b4a06;
+}
+.fit-tag.incompatible,
+.stock-tag.out {
+  background: #f5e6e6;
+  color: #9b3333;
+}
+.stock-tag.out .stock-dot {
+  background: currentColor;
+}
+.part-media > .fit-tag,
+.part-media > .stock-tag {
+  position: absolute;
+  z-index: 1;
+  top: 11px;
+}
+.part-media > .fit-tag {
+  left: 12px;
+}
+.part-media > .stock-tag {
+  right: 12px;
+}
+.part-name {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 3px;
+  font-size: 17px;
+  letter-spacing: -0.035em;
+}
+.part-name strong {
+  font-weight: 720;
+}
+.part-name b {
+  font-weight: 690;
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
+}
+.sku {
+  font:
+    500 12px / 1.25 ui-monospace,
+    SFMono-Regular,
+    Consolas,
+    monospace;
+  letter-spacing: 0.03em;
+  color: var(--muted);
+}
+.card-details {
+  display: grid;
+  gap: 6px;
+  margin-bottom: auto;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 490;
+  line-height: 1.35;
+}
+.card-details > span {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+:where(.card-details) .covered > svg {
+  color: var(--good);
+}
+:where(.card-details) .review-needed > svg {
+  color: var(--warning);
+}
+.part-tools {
+  display: flex;
+  gap: 8px;
+  margin-top: 3px;
+}
+.part-tools button {
+  display: inline-flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 37px;
+  border-radius: 9px;
+  font-size: 12.5px;
+  font-weight: 620;
+  white-space: nowrap;
+}
+.quick-button {
+  background: var(--tint);
+  color: var(--link);
+  border: 1px solid #ffd9c5;
+}
+.ask-button {
+  background: var(--paper);
+  border: 1px solid #d5dce5;
+}
+.urgent,
+.urgent svg {
+  color: var(--link);
+}
+
+/* Assistant dock */
+.assistant-dock {
+  margin-top: 20px;
+  padding: 18px 20px 17px;
+}
+.guidance,
+.guide-label,
+.starters,
+.prompt-chip,
+.composer,
+.bot-icon {
+  display: flex;
+  align-items: center;
+}
+.guidance {
+  justify-content: space-between;
+  gap: 10px;
+}
+.guide-label {
+  gap: 9px;
+  font-size: 15px;
+  font-weight: 680;
+  letter-spacing: -0.025em;
+  white-space: nowrap;
+}
+.bot-icon {
+  width: 32px;
+  height: 32px;
+  background: var(--accent);
+  color: #fff;
+  border-radius: 10px;
+  justify-content: center;
+}
+.bot-icon svg {
+  width: 23px;
+  height: auto;
+}
+.starters {
+  gap: 9px;
+  flex-wrap: wrap;
+  border: none;
+  padding: 0;
+  min-width: 0;
+  margin: 0;
+}
+.prompt-chip {
+  min-height: 33px;
+  padding: 6px 12px;
+  font-size: 13px;
+  font-weight: 510;
+  gap: 7px;
+  border-radius: 20px;
+  background: var(--panel-tint);
+  border: 1px solid var(--line);
+  color: #405068;
+  white-space: nowrap;
+}
+.prompt-chip svg {
+  color: #596a82;
+}
+.composer {
+  gap: 7px;
+  padding: 6px 7px 6px 9px;
+  margin-top: 15px;
+  border: 1.5px solid #ccd5e1;
+  box-shadow: 0 1px 3px #0f26460a;
+  background: var(--paper);
+  border-radius: 14px;
+  transition:
+    border-color 0.18s,
+    box-shadow 0.18s;
+}
+.composer:focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px #ff5a1f1a;
+}
+.composer input {
+  flex: 1;
+  min-width: 0;
+  outline: 0;
+  background: transparent;
+  border: 0;
+  padding: 0 4px;
+  height: 44px;
+  font-size: 16px;
+}
+.composer input::placeholder {
+  color: #69778e;
+  opacity: 1;
+}
+.composer .browse-button {
+  position: relative;
+  margin-right: 5px;
+}
+.browse-button::after {
+  content: "";
+  position: absolute;
+  top: 11px;
+  bottom: 11px;
+  right: -4px;
+  width: 1px;
+  background: var(--line);
+}
+.send {
+  width: 44px;
+  height: 44px;
+  border-radius: 11px;
+  color: white;
+  background: var(--accent);
+}
+.assistant-busy {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 14px;
+  color: var(--muted);
+  font-size: 13px;
+  min-height: 45px;
+}
+.skeleton-box,
+.skeleton-bar,
+.loading-block {
+  display: block;
+  background: linear-gradient(100deg, var(--subtle) 18%, var(--line) 45%, var(--subtle) 72%);
+  background-size: 260% 100%;
+  border-radius: 9px;
+}
+.skeleton-box {
+  height: 42px;
+  width: 46px;
+}
+.skeleton-bar {
+  height: 8px;
+  width: 75%;
+  margin-top: 6px;
+}
+.assistant-busy + .composer {
+  margin-top: 10px;
+}
+@keyframes shimmer {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: 0 0;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .skeleton-box,
+  .skeleton-bar,
+  .loading-block {
+    animation: shimmer 1.6s ease-in-out infinite;
+  }
+}
+@media (hover: hover) {
+  .part-card:hover {
+    box-shadow: 0 10px 22px #1b2e4812;
+    border-color: #c8d1df;
+    transform: translateY(-3px);
+  }
+  .part-card:hover .part-photo {
+    transform: translateY(6px) scale(1.05);
+  }
+  .icon-button:hover,
+  .secondary:hover,
+  .ask-button:hover {
+    background: var(--subtle);
+  }
+  .quick-button:hover,
+  .prompt-chip:hover {
+    border-color: #ffaf82;
+    background: var(--tint);
+    color: var(--link);
+  }
+  .send:enabled:hover {
+    background: #d9440b;
+  }
+  .primary:hover {
+    background: #283850;
+  }
+  .text-button:hover {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+}
+@media (min-width: 960px) and (max-height: 865px) {
+  .header-inner {
+    height: 64px;
+  }
+  .shell {
+    margin-top: 18px;
+  }
+  .truck-banner {
+    min-height: 171px;
+  }
+  .truck-details {
+    padding: 18px 28px;
+  }
+  .truck-title {
+    font-size: 29px;
+    margin-top: 6px;
+  }
+  .truck-meta {
+    margin-top: 8px;
+  }
+  .truck-specs {
+    margin-top: 12px;
+  }
+  .popular-head {
+    margin: 11px 0 8px;
+  }
+  .part-card {
+    gap: 9px;
+    padding-bottom: 13px;
+  }
+  .part-media {
+    height: 100px;
+    margin-bottom: 5px;
+  }
+  .part-media .part-photo {
+    width: 89px;
+  }
+  .part-tools {
+    margin-top: 1px;
+  }
+  .assistant-dock {
+    margin-top: 16px;
+    padding: 14px 18px;
+  }
+  .composer {
+    margin-top: 12px;
+    padding-block: 5px;
+  }
+  footer {
+    margin-top: 12px;
+  }
+}
+@media (min-width: 960px) and (max-height: 748px) {
+  .header-inner {
+    height: 59px;
+  }
+  .shell {
+    margin-top: 14px;
+  }
+  .truck-banner {
+    min-height: 153px;
+  }
+  .truck-details {
+    padding-block: 13px;
+  }
+  .truck-title {
+    font-size: 27px;
+  }
+  .truck-specs {
+    margin-top: 10px;
+  }
+  .part-media {
+    height: 91px;
+  }
+  .part-media .part-photo {
+    width: 81px;
+  }
+  .popular-head {
+    margin: 9px 0 6px;
+  }
+  .part-lookup {
+    gap: 2px;
+  }
+  .part-tools button {
+    min-height: 35px;
+  }
+  .part-card {
+    padding-bottom: 12px;
+    gap: 8px;
+  }
+  .assistant-dock {
+    margin-top: 14px;
+    padding: 12px 16px;
+  }
+  .composer {
+    margin-top: 10px;
+    padding-block: 4px;
+  }
+  footer {
+    margin-top: 10px;
+  }
+}
+@media (max-width: 1250px) {
+  :root {
+    --layout: calc(100% - 76px);
+  }
+  .part-card {
+    padding-inline: 13px;
+  }
+  .part-media {
+    margin-inline: -13px;
+  }
+  .part-tools {
+    gap: 6px;
+  }
+  .part-tools button {
+    font-size: 12px;
+  }
+  .starters {
+    gap: 6px;
+  }
+  .prompt-chip {
+    padding-inline: 10px;
+    font-size: 12px;
+    gap: 5px;
+  }
+  .guide-label {
+    font-size: 14px;
+  }
+}
+@media (max-width: 1130px) {
+  :root {
+    --layout: calc(100% - 48px);
+  }
+  .popular-parts {
+    gap: 11px;
+  }
+  .part-tools .ask-button svg {
+    display: none;
+  }
+  .part-media > .fit-tag {
+    left: 8px;
+    top: 9px;
+  }
+  .part-media > .stock-tag {
+    right: 8px;
+    top: 9px;
+  }
+  .part-name,
+  .part-name b {
+    font-size: 15px;
+  }
+  .card-details {
+    font-size: 12px;
+  }
+  .guidance {
+    justify-content: flex-start;
+    gap: 16px;
+  }
+  .guide-label {
+    font-size: 0;
+    gap: 0;
+  }
+  .starters {
+    justify-content: space-between;
+    flex: 1;
+  }
+  .prompt-chip {
+    padding-inline: 12px;
+  }
+}
+@media (max-width: 1019px) {
+  .part-card {
+    padding-inline: 11px;
+  }
+  .part-media {
+    margin-inline: -11px;
+  }
+  .ask-button span {
+    display: none;
+  }
+  .part-tools .ask-button svg {
+    display: block;
+  }
+  .part-tools .ask-button {
+    flex: 0 0 40px;
+  }
+  .header-inner {
+    gap: 14px;
+  }
+  .truck-details {
+    padding-inline: 22px;
+  }
+  .truck-banner::before {
+    background: linear-gradient(94deg, #101b2a 8%, #101b2ae6 34%, #101b2a75 63%, transparent 87%);
+  }
+  .prompt-chip {
+    padding-inline: 8px;
+  }
+  .guide-label {
+    display: none;
+  }
+}
+@media (max-width: 959px) {
+  :root {
+    --layout: calc(100% - 40px);
+  }
+  .shell {
+    margin-top: 16px;
+  }
+  .header-inner {
+    height: 62px;
+  }
+  .wordmark {
+    font-size: 22px;
+  }
+  .wordmark svg {
+    width: 33px;
+  }
+  .site-header nav {
+    margin-left: 10px;
+    gap: 20px;
+  }
+  .mode {
+    margin: 0;
+  }
+  .truck-details {
+    padding: 16px 20px;
+  }
+  .truck-banner {
+    min-height: 165px;
+  }
+  .truck-meta {
+    font-size: 13px;
+  }
+  .truck-specs {
+    gap: 5px;
+    margin-top: 11px;
+  }
+  .truck-specs > span {
+    padding-inline: 7px;
+    font-size: 11.5px;
+  }
+  .truck-banner .roadside {
+    right: 12px;
+    top: 10px;
+  }
+  .popular-head {
+    margin: 10px 0 6px;
+  }
+  .popular-head h1 {
+    font-size: 19px;
+  }
+  .part-card {
+    gap: 8px;
+    padding-bottom: 10px;
+  }
+  .part-media {
+    height: 101px;
+  }
+  .part-media .part-photo {
+    width: 76px;
+    transform: translateY(12px);
+  }
+  .fit-tag,
+  .stock-tag {
+    font-size: 11px;
+    min-height: 21px;
+    padding: 2px 5px;
+  }
+  .stock-tag {
+    gap: 3px;
+  }
+  .part-name,
+  .part-name b {
+    font-size: 14px;
+  }
+  .card-details {
+    font-size: 11.5px;
+  }
+  .card-details > span {
+    gap: 4px;
+  }
+  .card-details svg {
+    width: 13px;
+  }
+  .part-tools button {
+    min-height: 39px;
+  }
+  .assistant-dock {
+    margin-top: 14px;
+    padding: 12px;
+  }
+  .composer {
+    margin-top: 10px;
+  }
+  .prompt-chip {
+    padding-inline: 10px;
+  }
+  .prompt-chip svg {
+    display: none;
+  }
+}
+@media (max-width: 799px) {
+  .mode,
+  .profile > svg {
+    display: none;
+  }
+  .part-media > .stock-tag {
+    top: auto;
+    bottom: 6px;
+  }
+  .part-media .part-photo {
+    transform: translateY(3px);
+  }
+  .part-name {
+    flex-wrap: wrap;
+  }
+  .part-name b {
+    font-size: 13px;
+  }
+  .card-details {
+    font-size: 12px;
+  }
+  .card-details > span {
+    align-items: flex-start;
+    gap: 5px;
+  }
+  .card-details svg {
+    margin-top: 1px;
+  }
+  .part-tools button {
+    font-size: 12px;
+  }
+  :where(.part-tools) .quick-button svg {
+    display: none;
+  }
+  .starters {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .prompt-chip svg {
+    display: block;
+  }
+  .guidance {
+    align-items: flex-start;
+  }
+  .guide-label {
+    display: flex;
+    font-size: 14px;
+    gap: 8px;
+  }
+}
+@media (min-width: 700px) and (max-width: 959px) and (max-height: 755px) {
+  .truck-banner {
+    min-height: 142px;
+  }
+  .truck-details {
+    padding: 10px 18px;
+  }
+  .truck-title,
+  .truck-meta,
+  .truck-specs {
+    margin-top: 7px;
+  }
+  .popular-head {
+    margin-block: 6px 4px;
+  }
+  .assistant-dock {
+    margin-top: 11px;
+    padding: 10px;
+  }
+  .guide-label,
+  .prompt-chip svg {
+    display: none;
+  }
+  .starters {
+    display: flex;
+    gap: 5px;
+    flex-wrap: nowrap;
+    width: 100%;
+  }
+  .prompt-chip {
+    flex: auto;
+    justify-content: center;
+    padding-inline: 6px;
+    font-size: 11.5px;
+  }
+}
+@media (max-width: 699px) {
+  :root {
+    --layout: calc(100% - 28px);
+  }
+  .header-inner {
+    gap: 7px;
+    height: 59px;
+  }
+  .wordmark {
+    font-size: clamp(18px, 5.15vw, 22px);
+    gap: 5px;
+  }
+  .wordmark svg {
+    width: clamp(26px, 8.3vw, 34px);
+  }
+  .site-header nav {
+    margin-left: auto;
+    gap: 0;
+  }
+  .site-header :where(nav) button {
+    font-size: 13px;
+    gap: 5px;
+  }
+  .site-header :where(nav) button:where([aria-current]) {
+    display: none;
+  }
+  .theme-button {
+    margin-left: 0;
+    width: 38px;
+  }
+  .order-count {
+    min-width: 19px;
+    height: 19px;
+    font-size: 11px;
+  }
+  .avatar {
+    width: 33px;
+    height: 33px;
+  }
+  .shell {
+    margin-top: 13px;
+  }
+  .truck-banner {
+    border-radius: 16px;
+    min-height: 188px;
+  }
+  .truck-details {
+    padding: 14px 15px;
+  }
+  .truck-banner::before {
+    background:
+      linear-gradient(0deg, #101b2a 18%, #101b2aea 33%, #101b2a00 70%),
+      linear-gradient(90deg, #101b2a 2%, #101b2ad6 32%, #101b2a44 64%, #101b2a00);
+  }
+  .truck-photo {
+    inset: -18% -7% 13% 0;
+  }
+  .truck-photo img {
+    object-position: 65% 58%;
+  }
+  .truck-eyebrow {
+    font-size: 10px;
+    gap: 6px;
+  }
+  .truck-eyebrow svg {
+    width: 16px;
+  }
+  .truck-title {
+    margin-top: 13px;
+    font-size: clamp(19px, 5.3vw, 26px);
+  }
+  .truck-model {
+    display: block;
+  }
+  .edit-truck {
+    width: 23px;
+    height: 23px;
+    margin-left: 8px;
+  }
+  .edit-truck svg {
+    width: 15px;
+  }
+  .truck-meta {
+    margin-top: 12px;
+    gap: clamp(6px, 2vw, 11px);
+    font-size: clamp(11.5px, 3.23vw, 13px);
+    white-space: nowrap;
+  }
+  .truck-meta > span {
+    gap: 0;
+  }
+  .truck-meta > span + span::before {
+    margin-right: clamp(6px, 2vw, 11px);
+  }
+  .truck-meta svg {
+    display: none;
+  }
+  .truck-specs {
+    margin-top: 9px;
+    gap: 5px;
+  }
+  .truck-specs > span {
+    font-size: 11px;
+    min-height: 22px;
+    padding: 3px 6px;
+    gap: 4px;
+  }
+  .truck-banner .roadside {
+    right: 10px;
+    top: 9px;
+    font-size: 11.5px;
+    gap: 5px;
+    min-height: 31px;
+    padding: 6px 8px;
+  }
+  .popular-head h1 {
+    font-size: 18px;
+  }
+  .popular-head .text-button {
+    font-size: 13px;
+  }
+  .popular-head {
+    margin: 9px 0 4px;
+  }
+  .popular-parts {
+    display: flex;
+    overflow-x: auto;
+    gap: 11px;
+    margin: 0 -14px;
+    scroll-padding-inline: 14px;
+    padding: 2px 14px 5px;
+    scroll-snap-type: x mandatory;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+  }
+  .part-card {
+    flex: 0 0 min(78vw, 298px);
+    padding: 0 14px 13px;
+    gap: 8px;
+    scroll-snap-align: start;
+  }
+  .part-media {
+    margin: 0 -14px 5px;
+    height: 95px;
+  }
+  .part-media .part-photo {
+    width: 84px;
+    transform: translateY(6px);
+  }
+  .fit-tag,
+  .stock-tag {
+    font-size: 11.5px;
+    padding: 3px 7px;
+  }
+  .part-media > .fit-tag {
+    left: 10px;
+    top: 10px;
+  }
+  .part-media > .stock-tag {
+    right: 10px;
+    top: 10px;
+    bottom: auto;
+  }
+  .part-name,
+  .part-name b {
+    font-size: 16px;
+  }
+  .part-lookup {
+    gap: 1px;
+  }
+  .card-details {
+    font-size: 12.5px;
+    gap: 5px;
+  }
+  .card-details > span {
+    align-items: center;
+    gap: 6px;
+  }
+  :where(.part-tools) .quick-button svg,
+  .part-tools .ask-button span {
+    display: block;
+  }
+  .part-tools button,
+  .part-tools .ask-button {
+    min-height: 41px;
+    font-size: 12.5px;
+    flex: 1;
+  }
+  .rail-controls {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .rail-controls .icon-button {
+    width: 39px;
+    height: 32px;
+    border-radius: 50px;
+    background: var(--paper);
+    border: 1px solid var(--line);
+  }
+  .rail-controls .icon-button:where(:disabled) {
+    opacity: 0.48;
+  }
+  .assistant-dock {
+    padding: 12px;
+    margin-top: 9px;
+    border-radius: 16px;
+  }
+  .guide-label {
+    display: none;
+  }
+  .starters {
+    gap: 6px;
+  }
+  .prompt-chip {
+    padding: 5px 7px;
+    min-height: 36px;
+    font-size: 12px;
+    gap: 4px;
+    justify-content: center;
+    white-space: normal;
+    line-height: 1.25;
+    border-radius: 10px;
+  }
+  .prompt-chip svg {
+    width: 14px;
+  }
+  .composer {
+    margin-top: 10px;
+    padding: 4px;
+    gap: 2px;
+    border-radius: 12px;
+  }
+  .composer input {
+    font-size: 16px;
+    padding-inline: 3px;
+  }
+  .composer input::placeholder {
+    font-size: 13px;
+  }
+  .composer .icon-button {
+    width: 38px;
+    height: 42px;
+  }
+  .composer .browse-button {
+    margin-right: 0;
+  }
+  .browse-button::after {
+    display: none;
+  }
+  .send {
+    width: 40px;
+    height: 40px;
+  }
+  footer {
+    margin-top: 11px;
+    font-size: 11.5px;
+  }
+}
+@media (max-width: 419px) {
+  .prompt-chip svg {
+    display: none;
+  }
+  .prompt-chip {
+    font-size: 11.8px;
+  }
+  .header-inner {
+    gap: 4px;
+  }
+  .truck-title {
+    font-size: 20px;
+  }
+}
+@media (max-width: 374px) {
+  .site-header nav button > svg {
+    width: 17px;
+  }
+  .site-header nav button span:first-of-type {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+    overflow: hidden;
+  }
+  .part-tools .ask-button svg {
+    display: none;
+  }
+  .truck-meta {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .truck-details {
+    padding: 13px 11px;
+  }
+  .truck-meta > span + span::before {
+    margin-right: 5px;
+  }
+  .truck-title {
+    font-size: 18px;
+  }
+  .prompt-chip {
+    font-size: 11.5px;
+  }
+  .composer input::placeholder {
+    font-size: 12px;
+  }
+  .composer .icon-button {
+    width: 34px;
+  }
+  .part-tools button,
+  .part-tools .ask-button {
+    font-size: 12px;
+  }
+}
+@media (max-width: 699px) and (max-height: 803px) {
+  .truck-details {
+    padding-block: 11px;
+  }
+  .truck-title {
+    margin-top: 8px;
+  }
+  .truck-meta {
+    margin-top: 9px;
+  }
+  .truck-banner {
+    min-height: 160px;
+  }
+  .part-media {
+    height: 74px;
+  }
+  .part-media .part-photo {
+    width: 68px;
+  }
+  .part-card {
+    gap: 6px;
+  }
+  .part-tools button,
+  .part-tools .ask-button {
+    min-height: 37px;
+  }
+  .assistant-dock {
+    margin-top: 7px;
+    padding: 10px;
+  }
+  .prompt-chip {
+    min-height: 31px;
+  }
+}

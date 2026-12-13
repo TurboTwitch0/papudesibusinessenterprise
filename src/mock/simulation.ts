@@ -24,6 +24,14 @@ export function matchParts(parts: Part[], input: string): Part[] {
       words.includes(` ${normalize(name)} `),
     ),
   );
+  // A specific aftermarket name also contains the generic OEM listing's name.
+  if (words.includes(" aftermarket ") && !words.includes(" oem ")) {
+    const alternatives = named.filter((part) => part.sourcing === "Aftermarket");
+    // Never replace a named SKU with a different product because of a sourcing keyword.
+    if (codes.some((code) => !alternatives.some((part) => compact(part.sku) === compact(code))))
+      return named;
+    return alternatives;
+  }
   if (named.length) return named;
   // Let a broad request like "filter" offer a choice instead of guessing a SKU.
   const related = parts.filter((part) =>
@@ -34,14 +42,20 @@ export function matchParts(parts: Part[], input: string): Part[] {
   return related.length > 1 ? related : [];
 }
 
-export function fitsTruck(part: Part, truck: Truck) {
-  return part.fits.some(
+export function fitment(part: Part, truck: Truck) {
+  const match = part.fits.find(
     (fit) =>
       fit.make === truck.make &&
       fit.model === truck.model &&
       truck.year >= fit.from &&
-      truck.year <= fit.to,
+      truck.year <= fit.to &&
+      (!fit.engines || fit.engines.includes(truck.engine)),
   );
+  return !match ? "incompatible" : match.verify_vin ? "verify" : "exact";
+}
+
+export function fitsTruck(part: Part, truck: Truck) {
+  return fitment(part, truck) === "exact";
 }
 
 export function driverShare(total: number, coverage: Coverage): number | null {
@@ -88,19 +102,39 @@ export function check_part_catalog(fleet: DemoFleet, context: Selection, sku: st
   const part = fleet.parts.find((item) => item.sku === sku);
   if (!truck || !hub || !part || part.stock[hub.hub_id] === undefined) return null;
 
-  const fits = fitsTruck(part, truck);
+  const fit = fitment(part, truck);
+  const fits = fit === "exact";
   const stock = inventory(part, context, orders);
-  return { ...context, part, truck, hub, fits, stock };
+  const { company_id, unit_number, hub_id, priority } = context;
+  return {
+    company_id,
+    unit_number,
+    hub_id,
+    ...(priority ? { priority } : {}),
+    part,
+    truck,
+    hub,
+    fit,
+    fits,
+    stock,
+  };
 }
 
 export type Listing = NonNullable<ReturnType<typeof check_part_catalog>>;
 
 export function pricedQuote(listing: Listing, rule: DemoFleet["policy"]["rules"][number] | undefined) {
   const { fits, stock, part } = listing;
-  const due = fits && rule ? driverShare(part.price_cents, rule.coverage) : null;
+  const share = fits && rule ? driverShare(part.price_cents, rule.coverage) : null;
+  // A unit allowance caps the fleet contribution on an otherwise eligible part.
+  // Reaching the cap never silently transfers the excess cost to the driver.
+  const overLimit = share !== null && part.price_cents - share > listing.truck.preapproval_cents;
+  const approval = fits && (rule?.coverage.kind === "approval" || overLimit);
+  const due = overLimit ? null : share;
   return {
     ...listing,
     rule,
+    overLimit,
+    approval,
     due,
     canOrder: fits && stock.available > 0 && due !== null,
   };
@@ -131,6 +165,7 @@ export function confirmOrder(
     quote.company_id !== current.company_id ||
     quote.hub_id !== current.hub_id ||
     quote.unit_number !== current.unit_number ||
+    quote.priority !== current.priority ||
     quote.due !== current.due ||
     quote.part.price_cents !== current.part.price_cents ||
     !quote.canOrder
@@ -145,6 +180,7 @@ export function confirmOrder(
       company_id: context.company_id,
       unit_number: context.unit_number,
       hub_id: context.hub_id,
+      ...(context.priority ? { priority: context.priority } : {}),
       sku: current.part.sku,
       total_cents: current.part.price_cents,
       driver_cents: current.due,

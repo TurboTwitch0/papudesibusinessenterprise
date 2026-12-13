@@ -3,8 +3,26 @@
     "company_id": "summit",
     "name": "Summit Freight",
     "trucks": [
-      { "unit_number": "4821", "year": 2023, "make": "Freightliner", "model": "Cascadia" },
-      { "unit_number": "6174", "year": 2021, "make": "Volvo", "model": "VNL 760" }
+      {
+        "unit_number": "4821",
+        "year": 2023,
+        "make": "Freightliner",
+        "model": "Cascadia",
+        "engine": "Detroit DD15",
+        "vin_tail": "NS4821",
+        "home_hub": "DAL",
+        "preapproval_cents": 50000
+      },
+      {
+        "unit_number": "6174",
+        "year": 2021,
+        "make": "Volvo",
+        "model": "VNL 760",
+        "engine": "Volvo D13",
+        "vin_tail": "VM6174",
+        "home_hub": "MEM",
+        "preapproval_cents": 12500
+      }
     ],
     "hub_ids": ["DAL", "MEM"],
     "catalog": [
@@ -14,15 +32,34 @@
       { "sku": "HL-9080" },
       { "sku": "SB-8200" },
       { "sku": "BAT-31" },
-      { "sku": "FF-8490" }
+      { "sku": "FF-8490" },
+      { "sku": "AM-2250" }
     ]
   },
   {
     "company_id": "pioneer",
     "name": "Pioneer Transport",
     "trucks": [
-      { "unit_number": "7920", "year": 2024, "make": "Freightliner", "model": "Cascadia" },
-      { "unit_number": "3305", "year": 2022, "make": "Kenworth", "model": "T680" }
+      {
+        "unit_number": "7920",
+        "year": 2024,
+        "make": "Freightliner",
+        "model": "Cascadia",
+        "engine": "Detroit DD13",
+        "vin_tail": "PT7920",
+        "home_hub": "PHX",
+        "preapproval_cents": 40000
+      },
+      {
+        "unit_number": "3305",
+        "year": 2022,
+        "make": "Kenworth",
+        "model": "T680",
+        "engine": "PACCAR MX-13",
+        "vin_tail": "KT3305",
+        "home_hub": "DAL",
+        "preapproval_cents": 25000
+      }
     ],
     "hub_ids": ["PHX", "DAL"],
     "catalog": [
@@ -31,7 +68,8 @@
       { "sku": "AF-2250", "price_cents": 6995 },
       { "sku": "HL-9080", "price_cents": 22900 },
       { "sku": "BAT-31" },
-      { "sku": "ALT-160" }
+      { "sku": "ALT-160" },
+      { "sku": "AM-2250", "price_cents": 4995 }
     ]
   }
 ]

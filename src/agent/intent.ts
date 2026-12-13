@@ -35,6 +35,7 @@ function distance(a: string, b: string) {
 
 export type Intent =
   | { kind: "part"; sku: string; locations: boolean; policy: boolean; otherHub?: string }
+  | { kind: "compare"; skus: string[] }
   | { kind: "choices"; message: string; skus: string[]; provider?: ProviderName }
   | {
       kind: "list";
@@ -68,12 +69,15 @@ export async function identify(
       "That’s a different fleet. Select the truck name to change fleets before asking for a quote.",
     );
   const active = fleet.trucks.find((t) => t.unit_number === context.unit_number);
+  const engineCode = (name: string) => name.split(" ").at(-1) ?? name;
   const unit = message.match(/(?:\b(?:unit|truck)\s*#?\s*|#)(\d{3,})\b/i)?.[1];
   const wrongTruck = data.directory.some((f) =>
     f.trucks.some(
       (t) =>
         (t.make !== active?.make && hasPhrase(q, t.make)) ||
-        (t.model !== active?.model && hasPhrase(q, t.model)),
+        (t.model !== active?.model && hasPhrase(q, t.model)) ||
+        (t.engine !== active?.engine && hasPhrase(q, engineCode(t.engine))) ||
+        (t.vin_tail !== active?.vin_tail && hasPhrase(q, t.vin_tail)),
     ),
   );
   const year = q.match(/\b((?:19|20)\d{2})\s+(?:freightliner|cascadia|volvo|vnl|kenworth|t680)\b/)?.[1];
@@ -87,7 +91,7 @@ export async function identify(
     )
   )
     return clarify("That pickup hub isn’t available to this fleet. Choose a hub in the truck selector.");
-  if (/\b(crash|collision|accident|theft|stolen|flood|vandalism|reimbursement|aftermarket)\b/.test(q))
+  if (/\b(crash|collision|accident|theft|stolen|flood|vandalism|reimbursement)\b/.test(q))
     return clarify(
       "This demo covers standard replacements only. Ask your fleet manager about this situation before ordering.",
     );
@@ -97,8 +101,13 @@ export async function identify(
     )
   )
     return clarify("I can quote one item at a time. Enter a part name or SKU for a single unit.");
-  const matches = matchParts(fleet.parts, message);
-  const codes = message.toUpperCase().match(/\b[A-Z]{2,6}-?\d{2,}\b/g) ?? [];
+  // Engine and VIN fragments from the active truck are context, not unknown part codes.
+  const vehicleTokens = new Set(active ? [engineCode(active.engine), active.vin_tail, active.model] : []);
+  const lookup = message.replace(/\b[a-z]{1,6}-?\d{2,}\b/gi, (word) =>
+    vehicleTokens.has(word.toUpperCase()) ? " " : word,
+  );
+  const matches = matchParts(fleet.parts, lookup);
+  const codes = lookup.toUpperCase().match(/\b[A-Z]{2,6}-?\d{2,}\b/g) ?? [];
   if (
     codes.some((code) => !fleet.parts.some((p) => p.sku.replaceAll("-", "") === code.replaceAll("-", "")))
   )
@@ -106,6 +115,33 @@ export async function identify(
       "I couldn’t match that SKU in this fleet’s catalog. Check the code or browse available parts.",
     );
   const hub = fleet.hubs.find((h) => h.hub_id !== context.hub_id && atHub(h)) ?? fleet.hubs.find(atHub);
+  const airFilter = /\bair filters?\b/.test(q);
+  if (/\baftermarket\b/.test(q) && !airFilter && !matches.length)
+    return clarify(
+      "I can compare the OEM and aftermarket air filters in this fleet’s catalog. Ask about air filters to see both.",
+    );
+  if (
+    airFilter &&
+    (/\b(compare|versus|vs|difference|options)\b/.test(q) ||
+      (hasPhrase(q, "oem") && hasPhrase(q, "aftermarket")))
+  ) {
+    if (hub && hub.hub_id !== context.hub_id)
+      return clarify("Select that pickup hub before comparing available filters.");
+    return {
+      kind: "compare",
+      skus: fleet.parts.filter((p) => p.category === "air_filter" && p.sourcing).map((p) => p.sku),
+    };
+  }
+  if (
+    !matches.length &&
+    /\b(check|show|list|what|which)\b/.test(q) &&
+    /\b(pickup availability|hub availability|pickup options|hub stock|pickup stock)\b/.test(q) &&
+    !/\b(it|that|this|for|these)\b/.test(q)
+  ) {
+    if (hub && hub.hub_id !== context.hub_id)
+      return clarify("Select that pickup hub in the truck selector before listing parts there.");
+    return { kind: "list", filter: "stock" };
+  }
   if (matches.length > 1)
     return clarify(
       "I found a few matches. Which part should I check?",

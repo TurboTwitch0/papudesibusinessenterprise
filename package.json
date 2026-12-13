@@ -1,6 +1,6 @@
 {
   "name": "orbittrucks",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "private": true,
   "scripts": {
     "dev": "next dev",
@@ -13,9 +13,10 @@
     "check": "npm run lint && npm run typecheck && npm test",
     "format": "biome format --write src tests *.ts",
     "policies": "node scripts/index-policies.mjs",
-    "predev": "npm run policies",
-    "prebuild": "npm run policies",
-    "pretest": "npm run policies"
+    "predev": "npm run policies && npm run scanner",
+    "prebuild": "npm run policies && npm run scanner",
+    "pretest": "npm run policies",
+    "scanner": "node scripts/prepare-scanner.mjs"
   },
   "dependencies": {
     "@fontsource-variable/inter": "5.3.2",
@@ -25,12 +26,14 @@
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "server-only": "0.0.1",
+    "tesseract.js": "7.0.0",
     "zod": "4.6.7"
   },
   "devDependencies": {
     "@axe-core/playwright": "4.14.1",
     "@biomejs/biome": "2.6.11",
     "@playwright/test": "1.66.0",
+    "@tesseract.js-data/eng": "1.0.0",
     "@types/node": "22.20.8",
     "@types/react": "^19",
     "@types/react-dom": "^19",

@@ -1,7 +1,7 @@
 import type { DemoFleet } from "./schema";
 import { confirmOrder, type DemoOrder, quotePart } from "./simulation";
 
-const storageKey = (companyId: string) => `orbittrucks:mock:v2:${companyId}`;
+const storageKey = (companyId: string) => `orbittrucks:mock:v3:${companyId}`;
 
 // Rebuild saved orders against the scoped fixtures, ignoring foreign or stale records.
 export function restoreOrders(fleet: DemoFleet, records: unknown): DemoOrder[] {
@@ -11,6 +11,7 @@ export function restoreOrders(fleet: DemoFleet, records: unknown): DemoOrder[] {
     if (
       !entry ||
       entry.company_id !== fleet.company_id ||
+      (entry.priority !== undefined && entry.priority !== "roadside") ||
       typeof entry.id !== "string" ||
       !/^[0-9A-F]{8}$/.test(entry.id) ||
       !["confirmed", "pending", "cancelled"].includes(entry.status) ||

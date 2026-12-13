@@ -16,11 +16,11 @@ The expected SKU is `BP-4707`. The response contains `quote.part.price_cents` of
 
 ## Request and response contracts
 
-Each request includes `context` with a fleet, unit and hub. The server resolves the truck’s make, model and year from that selection. Include the current fleet’s `orders` array on each request after creating a draft or order. Keep the same browser session. See [contracts.ts](../src/agent/contracts.ts) for the Zod schema and [api.ts](../src/components/api.ts) for the TypeScript client.
+Each request includes `context` with a fleet, unit and hub. The server resolves the truck’s model, year, engine, masked VIN and pre-approval limit. The optional `"priority":"roadside"` field inside `context` requests priority pickup. Omit it for normal service. Changing priority requires a new signed quote. Include the current fleet’s `orders` array on each request after creating a draft or order. Keep the same browser session. See [contracts.ts](../src/agent/contracts.ts) for the Zod schema and [api.ts](../src/components/api.ts) for the TypeScript client.
 
 | Action | Additional input | Result |
 | --- | --- | --- |
-| `ask` | `message` with 1–240 characters and optional `previous_sku` | An answer with a list of choices or one quote, its coverage citation and eligible proof |
+| `ask` | `message` with 1–240 characters and optional `previous_sku` | Choices, a list of priced matches, or a single quote with its applicable coverage citation and eligible proof |
 | `confirm` | `accepted` set to `true` and `quote` set to the exact returned `proof` | A fleet-covered order or a pending draft and a local `paymentLink` for the driver’s exact share |
 | `mock_payment` | `event` with `type` set to `payment.completed`, `company_id`, `order_id`, `amount_cents` and `currency` set to `USD` | The matching pending order becomes confirmed and consumes one held unit |
 | `cancel` | `order_id` of a pending draft | The hold is released and the draft becomes cancelled |
@@ -42,6 +42,11 @@ The request contents are limited to 100 sample orders and the selected fleet’s
 A quote binds its identifier, expiry, selection, truck, SKU, displayed stock, amounts, fit and policy reference. The server computes a new quote and checks its signature at confirmation. A repeated successful confirmation or settlement against the same current history returns the existing order. Each history record is checked against its signature and the current fixtures. Users can still clear or replay a previous valid history. The history is a tab-local simulation with no shared reservation service or authenticated fleet membership. It must never be connected directly to real fulfillment.
 
 ## How questions are answered
+
+- `Check Dallas hub pickup availability` lists compatible stock at the selected Dallas hub. Roadside mode lists orderable parts first. Preparation estimates come from each hub’s `express_minutes`. The driver selects the pickup hub.
+- `Compare OEM vs. aftermarket air filters` returns `comparison: true` and two `listings`. Each listing has its own SKU, price, stock, fit and driver share. Selecting one gets the detailed quote. Saving an item from a list never authorizes confirmation.
+- `quote.fit` is `exact`, `verify` or `incompatible`. Only exact matches reach coverage calculation. When the policy requires manager review or the calculated fleet share exceeds the unit’s cap, `approval` is true and `due` is null. No proof is issued. A different hub named in a question requires the driver to switch locations before taking action.
+- **Add to Order**, **Request approval** and **Request VIN check** update only the browser’s [review list](../src/mock/worklist.ts). These actions do not submit orders, reserve parts or send messages. The camera reader only puts a driver-selected SKU in the draft question. This endpoint does not accept image uploads.
 
 - Exact names, aliases and SKU codes resolve locally. Ambiguous matches, misspellings and similar descriptions produce buttons. The [local search](../src/agent/suggestions.ts) uses term frequency and inverse document frequency with cosine similarity over the current fleet’s allowed descriptions. A suggestion needs two overlapping terms and a minimum score of 0.62.
 - Follow-ups use the last quoted SKU. Ask `Is it covered?` to see the source title and format, or `What about Memphis?` to compare pickup locations from the default selection.

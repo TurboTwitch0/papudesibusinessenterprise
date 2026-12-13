@@ -69,6 +69,9 @@ export function readFixtures(rawCatalog: unknown, rawCompanies: unknown, documen
       if (!hub) throw new Error(`Unknown fleet hub ${id}`);
       return hub;
     });
+    if (trucks.some((truck) => !hub_ids.includes(truck.home_hub))) {
+      throw new Error("Unit home hub must belong to the fleet");
+    }
     const parts = company.catalog.map((listing) => {
       const part = catalog.parts.find((p) => p.sku === listing.sku);
       if (!part) throw new Error(`Unknown fleet SKU ${listing.sku}`);
@@ -99,9 +102,10 @@ export function selectDemo(source: ReturnType<typeof readFixtures>, params: Para
   const truck = fleet.trucks.find(
     (t) => t.unit_number === (params.unit_number ?? fleet.trucks[0].unit_number),
   );
-  const hub = fleet.hubs.find((h) => h.hub_id === (params.hub_id ?? fleet.hubs[0].hub_id));
-  if (!truck || !hub) return null;
+  const hub = fleet.hubs.find((h) => h.hub_id === (params.hub_id ?? truck?.home_hub));
+  if (!truck || !hub || (params.priority !== undefined && params.priority !== "roadside")) return null;
   const selection: Selection = { company_id, unit_number: truck.unit_number, hub_id: hub.hub_id };
+  if (params.priority === "roadside") selection.priority = "roadside";
   return { directory: source.directory, fleet, selection };
 }
 

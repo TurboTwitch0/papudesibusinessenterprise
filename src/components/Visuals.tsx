@@ -1,11 +1,43 @@
-import { Building2, ChevronDown, MapPin, Truck as TruckIcon } from "lucide-react";
+import {
+  Building2,
+  ChevronDown,
+  MapPin,
+  ShieldCheck,
+  Truck as TruckIcon,
+  Zap,
+  ScanBarcode,
+  Cog,
+} from "lucide-react";
 import Image from "next/image";
 import type { DemoFleet, Part, Selection } from "@/mock/schema";
 import { truckDetails } from "@/mock/selection";
+import { dollars } from "@/mock/worklist";
 
 export function Wordmark() {
   return (
     <span className="wordmark">
+      <svg width="0" height="0" aria-hidden="true" className="product-filters">
+        <defs>
+          <filter id="dark-product" colorInterpolationFilters="sRGB">
+            <feColorMatrix
+              in="SourceGraphic"
+              type="matrix"
+              values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  -0.55 -1.45 -3 0 3.88"
+              result="matte"
+            />
+            <feComposite operator="in" in="SourceGraphic" in2="matte" />
+          </filter>
+          <filter id="light-product" colorInterpolationFilters="sRGB">
+            <feColorMatrix
+              in="SourceGraphic"
+              type="matrix"
+              values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  -3 -5 -4 0 11.65"
+              result="matte"
+            />
+            <feComposite operator="in" in="SourceGraphic" in2="matte" />
+          </filter>
+        </defs>
+      </svg>
       <svg aria-hidden="true" viewBox="0 0 48 40" width="48" height="40" fill="currentColor">
         <circle cx="24" cy="20" r="12.5" fill="none" stroke="currentColor" strokeWidth="7.5" />
         <path
@@ -60,7 +92,7 @@ const photoCells = {
 export function PartPhoto({ part }: { part: Part }) {
   const cell = photoCells[part.category];
   return (
-    <span className="part-photo" aria-hidden="true">
+    <span className="part-photo" data-part={part.category} aria-hidden="true">
       <Image
         src={cell < 4 ? "/common-parts.png" : "/service-parts.png"}
         alt=""
@@ -74,14 +106,44 @@ export function PartPhoto({ part }: { part: Part }) {
   );
 }
 
+export function Roadside({
+  active,
+  busy,
+  onChange,
+}: {
+  active: boolean;
+  busy: boolean;
+  onChange: () => void;
+}) {
+  return (
+    <button
+      className="roadside"
+      type="button"
+      role="switch"
+      aria-label="Roadside urgent pickup"
+      aria-checked={active}
+      disabled={busy}
+      onClick={onChange}
+      title="Prioritize same-day pickup at a stocked hub"
+    >
+      <Zap size={15} fill={active ? "currentColor" : "none"} /> Roadside{" "}
+      <span className="switch-track" aria-hidden="true" />
+    </button>
+  );
+}
+
 export function TruckBanner({
   fleet,
   selection,
   onEdit,
+  busy,
+  onPriority,
 }: {
   fleet: DemoFleet;
   selection: Selection;
   onEdit: () => void;
+  busy: boolean;
+  onPriority: () => void;
 }) {
   const { truck, hub } = truckDetails(fleet, selection);
   return (
@@ -92,15 +154,21 @@ export function TruckBanner({
           alt=""
           fill
           quality={85}
-          sizes="(max-width: 1080px) 100vw, 1000px"
+          sizes="(max-width: 1240px) 100vw, 1152px"
           preload
         />
       </div>
-      <button type="button" onClick={onEdit} aria-haspopup="dialog" className="truck-details">
+      <div className="truck-details">
         <span className="truck-eyebrow">
           <TruckIcon size={18} /> Active truck
         </span>
-        <span className="truck-title">
+        <button
+          type="button"
+          disabled={busy}
+          onClick={onEdit}
+          aria-haspopup="dialog"
+          className="truck-title"
+        >
           {truck.year} {truck.make}{" "}
           <span className="truck-model">
             {truck.model}
@@ -108,7 +176,8 @@ export function TruckBanner({
               <ChevronDown size={19} strokeWidth={2.4} />
             </span>
           </span>
-        </span>
+          <span className="sr-only">Change truck, fleet or pickup hub</span>
+        </button>
         <span className="truck-meta">
           <span>Unit #{truck.unit_number}</span>
           <span>
@@ -118,8 +187,22 @@ export function TruckBanner({
             <MapPin size={16} /> {hub.name}
           </span>
         </span>
-        <span className="sr-only">Change truck, fleet or pickup hub</span>
-      </button>
+        <span className="truck-specs">
+          <span>
+            <Cog size={14} />
+            {truck.engine}
+          </span>
+          <span>
+            <ScanBarcode size={14} />
+            VIN ···{truck.vin_tail}
+          </span>
+          <span className="limit" title="Maximum fleet share per eligible part. Review rules still apply.">
+            <ShieldCheck size={14} />
+            Pre-approved up to {dollars(truck.preapproval_cents)}
+          </span>
+        </span>
+      </div>
+      <Roadside active={!!selection.priority} busy={busy} onChange={onPriority} />
     </section>
   );
 }

@@ -26,8 +26,8 @@ Catalog JSON + indexed policy ──► POST /api/chat ──► selected fleet
                                    deduct one unit
 ```
 
-1. **Context.** The page reads `company_id`, `unit_number`, and `hub_id`. Omitted values use the first declared option. Invalid, repeated, or mismatched values stop the walkthrough. The driver can review the selected truck on the banner or change it before confirming.
-2. **Catalog.** The server validates the local JSON and sends only the selected fleet’s listings, prices, hub stock, and policy, along with the fictional fleet directory for switching. The chat route matches names, aliases and SKUs. Unclear or approximate matches prompt a choice. Fitment requires the make, model, and inclusive year range.
+1. **Context.** The page reads `company_id`, `unit_number`, `hub_id` and optional `priority=roadside`. It defaults to the first fleet, its first unit and the unit’s home hub. Invalid, repeated or mismatched selections stop the walkthrough. The driver can override the pickup hub. Changing a unit or hub clears old quotes.
+2. **Catalog.** The server validates the local JSON and sends only the selected fleet’s listings, prices, hub stock and policy, along with the fictional fleet directory for switching. The chat route matches names, aliases and SKUs. Unclear or approximate matches prompt a choice. Fitment checks make, model, inclusive year range and any engine restrictions. A range marked `verify_vin` requires review and cannot be ordered.
 3. **Coverage.** The part’s category selects a rule in the current company’s policy. The server retrieves the reviewed passage matching the company, document, version, category and section. Missing, ambiguous or changed language blocks confirmation. All prices and stock come from the catalog and the fleet’s catalog overrides.
 4. **Quote.** The demo shows quantity one, price, stock at pickup, compatibility, policy, and amount due. An unresolved approval or missing rule has no numeric driver amount. Missing coverage, an incompatible truck, or unavailable stock prevents confirmation.
 5. **Order.** Only the active quote’s confirmation button can create a sample order. The server rebuilds the quote, validates the signed ten-minute offer and checks the submitted history. Reusing an order ID with the current history returns its existing state. A driver payment is simulated in a local dialog. No financial information is collected.
@@ -38,8 +38,8 @@ The [chat reference](chat.md) covers the four request actions, local matching, m
 
 | File | Key fields | What to edit |
 | --- | --- | --- |
-| [companies.json](../data/mock/companies.json) | `company_id`, `trucks[]`, `hub_ids[]`, `catalog[]` | Truck make, model, year, unit number, allowed pickup hubs, and a SKU allowlist. A listing can override `price_cents` |
-| [parts.json](../data/mock/parts.json) | `currency`, `hubs[]`, `parts[]` | Each part has a unique SKU, name, aliases, category, base price, fit ranges, and stock by hub |
+| [companies.json](../data/mock/companies.json) | `company_id`, `trucks[]`, `hub_ids[]`, `catalog[]` | Each truck includes `engine`, `vin_tail`, `home_hub` and `preapproval_cents`. Listings can override `price_cents` |
+| [parts.json](../data/mock/parts.json) | `currency`, `hubs[]`, `parts[]` | Each part has a unique SKU, name, aliases, category, base price, fit ranges and stock by hub. Comparable filters include `sourcing`. Hub `express_minutes` estimates preparation time |
 | [summit.json](../data/mock/policies/summit.json) and [pioneer.json](../data/mock/policies/pioneer.json) | `company_id`, `document_id`, `title`, `version`, `rules[]` | One document per fleet, with a section, category, sample rule text, and structured coverage per rule |
 | [Summit Markdown](../data/mock/policies/documents/summit.md) and [Pioneer PDF](../data/mock/policies/documents/pioneer.pdf) | Title, identifiers, labeled sections and reviewed policy text | Source passages for the matching structured rules |
 | [schema.ts](../src/mock/schema.ts) | Runtime Zod schemas and inferred types | Required fields, identifiers, categories, ranges, nonnegative inventory, and allowed coverage shapes |
@@ -56,11 +56,17 @@ Money uses integer USD cents. The sample price is the entire total for a single 
 | `deductible` | The smaller of `price_cents` and `deductible_cents` |
 | `percentage` | Round the driver’s remaining percentage to the nearest cent, with half cents rounded up |
 | `uncovered` | Full price |
-| `approval` | Unknown until review. The demo stops here |
+| `approval` | Unknown until review. The demo can record a local request |
+
+After computing coverage, compare the fleet’s share with the unit’s pre-approval limit. A share at the limit is allowed. A higher share requires manager review and leaves the amount due unknown. The driver never automatically absorbs the excess. An explicit approval rule always takes precedence.
 
 For Summit’s `BP-4707`, the $199.00 catalog price becomes $184.50 under the contract. Policy section 1.2 sets a $35.00 deductible. The fleet share is $149.50. With six items initially on hand, confirming the quote creates one pending hold, leaving five available. The local `payment.completed` event must match fleet, order ID, currency, and $35.00 amount. Success leaves five on hand, zero held, and five available. A repeat event has no effect. Cancellation before payment restores all six.
 
 ### State and trust
+
+The review list stores only the SKU, fleet, unit, hub, pickup priority and action type. Each saved item is unique per unit, location and SKU. Updating its pickup priority replaces that entry. Reopening it fetches a fresh quote. Confirmation replaces the entry with the signed order. The badge counts these saved items, pending reviews and non-cancelled orders.
+
+The browser reads part photos locally with native barcode support where available and a Tesseract.js text reader loaded on demand. The scanner accepts JPEG, PNG or WebP files up to 12 MB, suggests only complete codes from the current catalog, and requires the driver to choose before filling the draft. It does not retain image bytes in storage or transmit a file. The first scan requests the local worker, WebAssembly engine and English language data from the same origin.
 
 Sample order history lives in the current tab under a key that includes `company_id`. The server never modifies the fixture files. It recomputes inventory from the original stock and the signed sample orders submitted with each question. The browser uses the same calculation for the catalog and other pickup locations. Two sample fleets that use the same hub have independent counts. History restore checks records against the current truck, hub, catalog, and policy.
 
@@ -82,8 +88,8 @@ The supplied archive already includes the app. For reference, these commands rep
 mkdir orbittrucks
 cd orbittrucks
 npx --yes create-next-app@16.5.1 . --ts --biome --app --src-dir --no-tailwind --no-react-compiler --use-npm --import-alias "@/*" --empty --no-agents-md --no-agent-feedback --yes
-npm install --save-exact zod@4.6.7 lucide-react@1.91.0 @fontsource-variable/inter@5.3.2 @fontsource-variable/manrope@5.3.2 server-only@0.0.1
-npm install --save-dev --save-exact sharp@0.35.6 esbuild@0.28.2 unpdf@3.1.0 @biomejs/biome@2.6.11 @types/node@22.20.8 tsx@4.23.16 @playwright/test@1.66.0 @axe-core/playwright@4.14.1
+npm install --save-exact zod@4.6.7 lucide-react@1.91.0 @fontsource-variable/inter@5.3.2 @fontsource-variable/manrope@5.3.2 server-only@0.0.1 tesseract.js@7.0.0
+npm install --save-dev --save-exact sharp@0.35.6 esbuild@0.28.2 unpdf@3.1.0 @biomejs/biome@2.6.11 @types/node@22.20.8 tsx@4.23.16 @playwright/test@1.66.0 @axe-core/playwright@4.14.1 @tesseract.js-data/eng@1.0.0
 ```
 
 Biome checks Next.js and React patterns. The local fonts are distributed by Fontsource under their respective Open Font Licenses. The truck and product illustrations are generated examples.
@@ -95,7 +101,7 @@ Biome checks Next.js and React patterns. The local fonts are distributed by Font
 | **1 · Setup and local mock** | Implemented. Local JSON, runtime schemas, a guided browser walkthrough, and tests |
 | **2 · AI and tools** | Implemented. `/api/chat`, local retrieval, optional model adapters, fleet-scoped PDF and Markdown citations, and deterministic order tools |
 | **3 · Free sandbox integrations** | Deferred. Shopify Admin GraphQL will own the catalog and orders. Square Sandbox will collect the driver share. A verified `/api/webhooks/square` handler will reconcile drafts |
-| **4 · Driver portal** | Deferred. Use feedback from the mock walkthrough to build and test the connected driver interface |
+| **4 · Driver portal** | The mock now includes the mobile dashboard, scanner, pickup comparisons, order review and confirmation flows. Connecting the portal to live services is deferred |
 | **5 · Production** | Deferred. Live payments, paid services, custom domains, and DNS are outside this handoff |
 
 The [environment template](../.env.example) defaults to local matching and blank secrets. It includes optional model settings and reserved fields for later phases. No Shopify or Square request is possible in this build. The [Vercel settings](../vercel.json) install the pinned development tools needed by the policy compiler, build Next.js and set privacy headers. Keep the public demo limited to fictional examples.

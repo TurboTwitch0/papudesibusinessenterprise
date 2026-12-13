@@ -166,7 +166,7 @@ test("catalog, coverage and stock filters return only the selected fleet's compa
   const available = await api.answer(ask("Which parts are in stock?"));
   assert.equal(available.options.includes("BAT-31"), false);
   const review = await api.answer(ask("Which parts require approval?"));
-  assert.deepEqual(review.options, ["AF-2250"]);
+  assert.deepEqual(review.options, ["AF-2250", "AM-2250"]);
   const alternate = await api.answer(ask("Show all parts", { ...summit, unit_number: "6174" }));
   assert.equal(alternate.options.includes("OF-1842"), false);
   assert.deepEqual((await api.answer(ask("oil filtter"))).options, ["OF-1842"]);
@@ -454,4 +454,93 @@ test("combined stock and policy filters preserve each constraint", async () => {
   const covered = await api.answer(ask("What does my fleet cover?"));
   assert.match(covered.message, /coverage terms/);
   assert.deepEqual(covered.options, ["OF-1842", "BP-4707", "SB-8200", "BAT-31", "FF-8490"]);
+});
+
+test("vehicle identifiers are context, while conflicting engines and VIN tails never produce a quote", async () => {
+  const api = client();
+  for (const name of ["DD15", "Detroit DD15", "VIN NS4821", "Unit #4821"]) {
+    const response = await api.answer(ask(`Which oil filter fits ${name}?`));
+    assert.equal(response.quote?.part.sku, "OF-1842", name);
+  }
+  for (const name of ["Detroit DD13", "Volvo D13", "VIN VM6174", "Unit #6174"]) {
+    const response = await api.answer(ask(`Which oil filter fits ${name}?`));
+    assert.equal(response.quote, undefined, name);
+    assert.match(response.message, /different truck/);
+  }
+});
+
+test("starter questions list local stock and compare real, separately priced fleet SKUs", async () => {
+  const api = client();
+  const pickup = await api.answer(ask("Check Dallas hub pickup availability"));
+  assert.ok(pickup.listings?.length);
+  assert.ok(pickup.listings.every((q) => q.fits && q.hub_id === "DAL" && q.stock.available > 0));
+  assert.equal(pickup.options.includes("BAT-31"), false);
+  const other = await api.answer(ask("Check Memphis hub pickup availability"));
+  assert.equal(other.listings, undefined);
+  const air = await api.answer(ask("Compare OEM vs. aftermarket air filters"));
+  assert.ok(air.comparison);
+  assert.deepEqual(
+    air.listings?.map((q) => [q.part.sku, q.part.price_cents, q.due]),
+    [
+      ["AF-2250", 7900, null],
+      ["AM-2250", 5450, null],
+    ],
+  );
+  const otherFleet = await api.answer(ask("Compare air filters", pioneer));
+  assert.deepEqual(
+    otherFleet.listings?.map((q) => q.due),
+    [1749, 1249],
+  );
+  const aftermarket = await api.answer(ask("Is the aftermarket air filter covered?", pioneer));
+  assert.equal(aftermarket.quote?.part.sku, "AM-2250");
+  assert.equal(aftermarket.quote?.due, 1249);
+  const conflicted = await api.answer(ask("Aftermarket air filter AF-2250"));
+  assert.equal(conflicted.proof, undefined);
+  assert.deepEqual(conflicted.options, ["AF-2250", "AM-2250"]);
+});
+
+test("a unit change affects pickup, fitment and the approval limit, and VIN checks never issue order proofs", async () => {
+  const api = client();
+  const volvo = { ...memphis, unit_number: "6174" };
+  const pads = await api.answer(ask("Which brake pads fit Unit #6174?", volvo));
+  assert.equal(pads.quote?.stock.available, 1);
+  assert.equal(pads.quote?.overLimit, true);
+  assert.equal(pads.quote?.approval, true);
+  assert.equal(pads.quote?.due, null);
+  assert.equal(pads.proof, undefined);
+  const vin = await api.answer(ask("AF-2250", volvo));
+  assert.equal(vin.quote?.fit, "verify");
+  assert.equal(vin.quote?.fits, false);
+  assert.equal(vin.proof, undefined);
+  assert.equal(vin.citation, undefined);
+  const mismatch = await api.answer(ask("headlight", volvo));
+  assert.equal(mismatch.quote?.fit, "incompatible");
+  assert.equal(mismatch.proof, undefined);
+  const wrongHub = await api.answer(ask("Is my air filter covered in Memphis?"));
+  assert.equal(wrongHub.requiresHubChange, true);
+  assert.equal(wrongHub.proof, undefined);
+});
+
+test("roadside quotes bind priority to confirmation, receipts and the simulated payment link", async () => {
+  const api = client();
+  const urgent = { ...summit, priority: "roadside" as const };
+  const normal = await api.proof("BP-4707");
+  await api.send(confirm(normal, [], urgent), 409);
+  const priority = await api.proof("Quick order BP-4707", urgent);
+  await api.send(confirm(priority, [], summit), 409);
+  const draft = await api.order(confirm(priority, [], urgent));
+  assert.equal(draft.order.priority, "roadside");
+  assert.equal(draft.order.driver_cents, 3500);
+  assert.match(draft.paymentLink?.url ?? "", /priority=roadside/);
+  const paid = await api.order(pay(draft.orders, urgent));
+  assert.equal(paid.order.status, "confirmed");
+  assert.equal(paid.order.priority, "roadside");
+  const stocked = await api.answer(ask("Check Dallas hub pickup availability", urgent));
+  const states = stocked.listings?.map((q) => Number(q.canOrder)) ?? [];
+  assert.ok(states.length > 1);
+  assert.deepEqual(
+    states,
+    [...states].sort((a, b) => b - a),
+  );
+  await api.send({ ...ask("oil filter"), context: { ...urgent, priority: "invalid" } }, 400);
 });

@@ -2,17 +2,20 @@ import { Check, CreditCard, RotateCcw, Search, Truck, X } from "lucide-react";
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import type { DemoFleet, FleetOption, Part, Selection } from "@/mock/schema";
 import { requiredRecord, truckDetails } from "@/mock/selection";
-import { type DemoOrder, fitsTruck, inventory, money } from "@/mock/simulation";
+import { type DemoOrder, fitsTruck, inventory, money, quotePart } from "@/mock/simulation";
+import { dollars, fitLabel, pickupLabel } from "@/mock/worklist";
 import { PartPhoto } from "./Visuals";
 
 export function Dialog({
   title,
   onClose,
   children,
+  drawer = false,
 }: {
   title: string;
   onClose: () => void;
   children: ReactNode;
+  drawer?: boolean;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const id = useId();
@@ -24,7 +27,13 @@ export function Dialog({
   }, []);
 
   return (
-    <dialog className="dialog" ref={ref} aria-labelledby={id} onCancel={onClose} closedby="any">
+    <dialog
+      className={drawer ? "dialog drawer" : "dialog"}
+      ref={ref}
+      aria-labelledby={id}
+      onCancel={onClose}
+      closedby="any"
+    >
       <div className="dialog-content">
         <header className="section-head">
           <h2 id={id}>{title}</h2>
@@ -42,13 +51,16 @@ export function TruckForm({
   directory,
   selection,
   onClose,
+  onApply,
 }: {
   directory: FleetOption[];
   selection: Selection;
   onClose: () => void;
+  onApply: (next: Selection) => void;
 }) {
   const [next, setNext] = useState(selection);
   const company = requiredRecord(directory.find((c) => c.company_id === next.company_id));
+  const unit = requiredRecord(company.trucks.find((t) => t.unit_number === next.unit_number));
   const unchanged = Object.keys(next).every((field) => {
     const key = field as keyof Selection;
     return next[key] === selection[key];
@@ -63,10 +75,14 @@ export function TruckForm({
         if (unchanged) {
           event.preventDefault();
           onClose();
+        } else if (next.company_id === selection.company_id) {
+          event.preventDefault();
+          onApply(next);
         }
       }}
     >
-      <p>Choose a demo fleet, unit, and pickup hub to check fit and coverage.</p>
+      <p>Select a unit to load its engine, pickup hub and fleet rules.</p>
+      {selection.priority && <input type="hidden" name="priority" value={selection.priority} />}
       <label>
         Fleet company
         <select
@@ -78,7 +94,8 @@ export function TruckForm({
             setNext({
               company_id: fleet.company_id,
               unit_number: fleet.trucks[0].unit_number,
-              hub_id: fleet.hubs[0].hub_id,
+              hub_id: fleet.trucks[0].home_hub,
+              ...(selection.priority ? { priority: selection.priority } : {}),
             });
           }}
         >
@@ -94,15 +111,27 @@ export function TruckForm({
         <select
           name="unit_number"
           value={next.unit_number}
-          onChange={(e) => setNext({ ...next, unit_number: e.target.value })}
+          onChange={(e) => {
+            const unit = requiredRecord(company.trucks.find((t) => t.unit_number === e.target.value));
+            setNext({ ...next, unit_number: unit.unit_number, hub_id: unit.home_hub });
+          }}
         >
           {company.trucks.map((t) => (
             <option key={t.unit_number} value={t.unit_number}>
-              #{t.unit_number} · {t.make} {t.model}
+              #{t.unit_number} · {t.year} {t.make} {t.model}
             </option>
           ))}
         </select>
       </label>
+      <div className="unit-summary" aria-live="polite">
+        <strong>
+          {unit.engine} · VIN ···{unit.vin_tail}
+        </strong>
+        <small>
+          Fleet pre-approval up to {dollars(unit.preapproval_cents)} per eligible part. Some parts always
+          require review.
+        </small>
+      </div>
       <label>
         Pickup hub
         <select
@@ -203,7 +232,7 @@ export function Catalog({
       )}
       {filtered.map((part) => {
         const { available } = inventory(part, selection, orders);
-        const fits = fitsTruck(part, truck);
+        const q = requiredRecord(quotePart(fleet, selection, part.sku, orders));
         return (
           <button type="button" key={part.sku} onClick={() => onSelect(part)} className="catalog-item">
             <PartPhoto part={part} />
@@ -211,7 +240,18 @@ export function Catalog({
               <strong>{part.name}</strong>
               <small>
                 {part.sku} ·{" "}
-                {fits ? (available > 0 ? `${available} in stock` : "Out of stock") : "Doesn’t fit"}
+                {q.fits ? (available > 0 ? `${available} in stock` : "Out of stock") : fitLabel(q)}
+              </small>
+              <small>
+                {q.fit === "verify"
+                  ? "Request a VIN check"
+                  : !q.fits
+                    ? "Check another truck"
+                    : !available
+                      ? "Check other hubs"
+                      : q.approval
+                        ? "Manager approval"
+                        : pickupLabel(q)}
               </small>
             </span>
             <b>{money(part.price_cents)}</b>
@@ -236,8 +276,8 @@ export function DemoSettings({
     return (
       <div className="stack">
         <p>
-          Clear the chat and all sample orders for {fleet.name} in this tab? This will restore this fleet’s
-          original stock counts.
+          Clear the chat, saved items, requests and sample orders for {fleet.name} in this tab? This will
+          restore this fleet’s original stock counts.
         </p>
         <button type="button" className="primary" onClick={onReset}>
           Reset this fleet
@@ -257,11 +297,12 @@ export function DemoSettings({
         </span>
       </div>
       <p>
-        Ask “Which parts are fully covered?” or enter a part name or SKU. Then try “What about Memphis?” The
-        assistant checks this fleet’s catalog and policy before showing a quote.
+        Ask “Which parts are fully covered?” or choose a starter question. Add a part to My orders to review
+        it later. Only confirming a quote creates a sample order.
       </p>
       <p>
-        All fits, prices, policies, orders, and payments are fictional. Use these examples only when parked.
+        All fleet data, stock, pickup times, approvals and payments are simulated. Roadside prioritizes
+        pickup in the demo. No assistance is dispatched. Use only while safely parked.
       </p>
       <button type="button" className="primary" onClick={onEdit}>
         <Truck size={18} /> Change truck or fleet
@@ -288,7 +329,8 @@ export function MockCheckout({
   return (
     <div className="stack">
       <p>
-        Sample order #{order.id} · Unit #{order.unit_number}
+        Sample order #{order.id} · Unit #{order.unit_number} · {truckDetails(fleet, order).hub.name}
+        {order.priority ? " · Priority pickup" : ""}
       </p>
       <div className="checkout-item">
         <PartPhoto part={part} />

@@ -1,15 +1,28 @@
-import { CircleCheck, CircleSlash, Clock3, PackageOpen, ShieldCheck } from "lucide-react";
+import {
+  CircleCheck,
+  CircleSlash,
+  Clock3,
+  PackageOpen,
+  ShieldCheck,
+  ShoppingCart,
+  Check,
+  Zap,
+} from "lucide-react";
 import { useEffect, useState } from "react";
 import type { AssistantAnswer } from "@/agent/contracts";
 import type { DemoFleet } from "@/mock/schema";
 import { requiredRecord, truckDetails } from "@/mock/selection";
-import { type DemoOrder, type DemoQuote, inventory, money } from "@/mock/simulation";
+import { type DemoOrder, type DemoQuote, inventory, money, quotePart } from "@/mock/simulation";
+import { dollars, hasLine, lineFor, lineKey, type OrderLine, pickupLabel } from "@/mock/worklist";
 import { PartPhoto } from "./Visuals";
 
 export function QuoteCard({
   fleet,
   quote,
   orders,
+  lines,
+  onAdd,
+  onOrders,
   answer,
   busy,
   onRefresh,
@@ -20,6 +33,9 @@ export function QuoteCard({
   fleet: DemoFleet;
   quote: DemoQuote;
   orders: DemoOrder[];
+  lines: OrderLine[];
+  onAdd: (line: OrderLine) => void;
+  onOrders: () => void;
   answer: AssistantAnswer;
   busy: boolean;
   onRefresh: () => void;
@@ -29,6 +45,8 @@ export function QuoteCard({
 }) {
   const { part, fits, truck, stock, hub, rule, due, canOrder } = quote;
   const source = answer.citation;
+  const line = answer.requiresHubChange ? null : lineFor(quote);
+  const added = hasLine(lines, quote);
   const expires = answer.proof?.expires_at;
   const [expired, setExpired] = useState(false);
   useEffect(() => {
@@ -45,16 +63,24 @@ export function QuoteCard({
         { company_id: quote.company_id, unit_number: quote.unit_number, hub_id: h.hub_id },
         orders,
       ).available,
-    }));
-  const blocked = !fits
-    ? "This part doesn’t fit the selected truck."
-    : !stock.available
-      ? "No units are available at this hub."
-      : !rule
-        ? "No coverage rule was found. Check with your fleet manager before ordering."
-        : due === null
-          ? "Fleet manager approval required. Ordering is on hold."
-          : null;
+    }))
+    .sort(
+      (a, b) => Number(b.available > 0) - Number(a.available > 0) || a.express_minutes - b.express_minutes,
+    );
+  const blocked =
+    quote.fit === "verify"
+      ? "This model has more than one fitment. Ask for a VIN check before ordering."
+      : !fits
+        ? "This part doesn’t fit the selected truck."
+        : !stock.available
+          ? "No units are available at this hub."
+          : !rule
+            ? "No coverage rule was found. Check with your fleet manager before ordering."
+            : quote.overLimit
+              ? `The fleet share exceeds unit #${truck.unit_number}’s ${dollars(truck.preapproval_cents)} limit. Manager approval required.`
+              : due === null
+                ? "Fleet manager approval required. Ordering is on hold."
+                : null;
 
   return (
     <section className="quote" aria-label="Part quote">
@@ -63,15 +89,17 @@ export function QuoteCard({
         <PartPhoto part={part} />
         <div>
           <h3>{part.name}</h3>
-          <small>SKU {part.sku} · Qty 1</small>
+          <small>
+            SKU {part.sku} · Qty 1{part.sourcing ? ` · ${part.sourcing}` : ""}
+          </small>
         </div>
         <strong>{money(part.price_cents)}</strong>
       </div>
       <ul className="fit-details">
         <li className={fits ? "good" : "warning"}>
           {fits ? <CircleCheck size={16} /> : <CircleSlash size={16} />}
-          {fits ? "Fits" : "Doesn’t fit"} {truck.year} {truck.make} {truck.model} · Unit #
-          {truck.unit_number}
+          {fits ? "Exact Fit ·" : quote.fit === "verify" ? "Verify VIN ·" : "Doesn’t fit"} {truck.year}{" "}
+          {truck.make} {truck.model} · Unit #{truck.unit_number}
         </li>
         <li className={stock.available ? "good" : "warning"}>
           {stock.available ? <CircleCheck size={16} /> : <CircleSlash size={16} />}
@@ -79,6 +107,15 @@ export function QuoteCard({
           {stock.held > 0 && ` (${stock.held} held for payment)`}
         </li>
       </ul>
+      {stock.available > 0 && canOrder && (
+        <p className={quote.priority ? "pickup-line urgent" : "pickup-line"}>
+          {quote.priority ? <Zap size={16} /> : <Clock3 size={16} />}
+          {quote.priority
+            ? `Roadside · Priority pickup in about ${hub.express_minutes} min`
+            : "Pickup today"}{" "}
+          · {truck.engine}
+        </p>
+      )}
       {fits && rule && source && (
         <div className="policy-box">
           <strong>
@@ -114,18 +151,23 @@ export function QuoteCard({
         </dl>
       )}
       {blocked && <p className="blocked">{blocked}</p>}
-      {fits && (due !== null || answer.showLocations) && alternatives.length > 0 && (
+      {fits && (due !== null || answer.showLocations || !stock.available) && alternatives.length > 0 && (
         <details
           key={hub.hub_id}
           className="hub-choices"
-          open={stock.available === 0 || answer.showLocations}
+          open={stock.available === 0 || answer.showLocations || !!quote.priority}
         >
           <summary>Other pickup locations</summary>
           {alternatives.map((other) => (
             <div key={other.hub_id}>
               <span>
                 {other.name}
-                <small>{other.available ? `${other.available} in stock` : "Out of stock"}</small>
+                <small>
+                  {other.available ? `${other.available} in stock` : "Out of stock"}
+                  {other.available > 0 && quote.priority && !quote.approval
+                    ? ` · Priority pickup in ${other.express_minutes} min`
+                    : ""}
+                </small>
               </span>
               {other.available > 0 && (
                 <button
@@ -150,12 +192,46 @@ export function QuoteCard({
           </button>
         </>
       )}
-      {canOrder && due !== null && !expired && (
-        <button type="button" className="primary" disabled={busy || !answer.proof} onClick={onConfirm}>
-          {due === 0 ? "Confirm fleet order" : `Confirm order · ${money(due)} due`}
-        </button>
+      {line && !expired && (
+        <div className="quote-actions">
+          {added ? (
+            <button type="button" className="secondary saved-line" onClick={onOrders}>
+              <Check size={17} /> {line.action === "saved" ? "Added" : "Pending review"} · My orders
+            </button>
+          ) : (
+            <button
+              className={canOrder ? "secondary" : "primary"}
+              type="button"
+              onClick={() => onAdd(line)}
+              disabled={busy}
+            >
+              {line.action === "saved" ? (
+                <>
+                  <ShoppingCart size={17} />
+                  Add to Order
+                </>
+              ) : line.action === "approval" ? (
+                "Request approval"
+              ) : (
+                "Request VIN check"
+              )}
+            </button>
+          )}
+          {canOrder && due !== null && (
+            <button type="button" className="primary" disabled={busy || !answer.proof} onClick={onConfirm}>
+              {due === 0 ? "Confirm fleet order" : `Confirm order · ${money(due)} due`}
+            </button>
+          )}
+        </div>
       )}
-      {(!fits || !stock.available) && (
+      {added && line && (
+        <small role="status">
+          {line.action === "saved"
+            ? "Saved for review. Stock is held only after confirmation."
+            : "Saved in this tab for a simulated fleet review. No message was sent."}
+        </small>
+      )}
+      {(quote.fit === "incompatible" || !stock.available) && (
         <button type="button" className="secondary" onClick={onEdit}>
           Change truck or hub
         </button>
@@ -201,6 +277,12 @@ export function Receipt({ fleet, order, onCheckout }: ReceiptProps) {
       <p>
         {fleet.name} · Unit #{order.unit_number} · {hub.name} pickup
       </p>
+      {order.priority && !cancelled && (
+        <p className="pickup-line urgent">
+          <Zap size={15} />
+          Roadside · Priority pickup in about {hub.express_minutes} min{pending ? " after payment" : ""}
+        </p>
+      )}
       <p>
         {pending
           ? `Your share is ${money(order.driver_cents)}. One item is on hold.`
@@ -222,10 +304,18 @@ export function Receipt({ fleet, order, onCheckout }: ReceiptProps) {
 export function OrderHistory({
   fleet,
   orders,
+  lines,
+  onReview,
+  onRemove,
+  status,
   onCheckout,
   onFind,
 }: Omit<ReceiptProps, "order"> & {
   orders: DemoOrder[];
+  lines: OrderLine[];
+  status: string;
+  onReview: (line: OrderLine) => void;
+  onRemove: (line: OrderLine) => void;
   onFind: () => void;
 }) {
   return (
@@ -234,17 +324,87 @@ export function OrderHistory({
         <h1>My orders</h1>
         <span>{fleet.name}</span>
       </div>
-      {orders.length === 0 ? (
+      {status && (
+        <div className="request-status" role="status">
+          {status}
+        </div>
+      )}
+      {lines.length > 0 && (
+        <div className="order-list worklist">
+          <h2>
+            Items to review{" "}
+            <span>{lines.filter((l) => l.action !== "saved").length} pending approval or VIN check</span>
+          </h2>
+          {lines.map((item) => {
+            const q = requiredRecord(quotePart(fleet, item.context, item.sku, orders));
+            const submitted = item.action !== "saved";
+            return (
+              <article className="receipt" key={lineKey(item.context, item.sku)}>
+                <header>
+                  <span className={submitted ? "warning" : "good"}>
+                    <Clock3 size={16} />
+                    {item.action === "vin"
+                      ? "VIN check pending"
+                      : submitted
+                        ? "Pending approval"
+                        : "Added to order"}
+                  </span>
+                  <small>Unit #{q.unit_number}</small>
+                </header>
+                <div className="product-line">
+                  <PartPhoto part={q.part} />
+                  <div>
+                    <h3>{q.part.name}</h3>
+                    <small>{q.part.sku} · Qty 1</small>
+                  </div>
+                  <strong>{money(q.part.price_cents)}</strong>
+                </div>
+                <p>
+                  {q.hub.name} · {q.priority ? "Roadside · " : ""}
+                  {pickupLabel(q)}
+                </p>
+                <p>
+                  {submitted
+                    ? "Simulated request only. No stock held or message sent."
+                    : q.due !== null
+                      ? `You pay ${money(q.due)}. Review the latest quote before confirming.`
+                      : "A new quote is required."}
+                </p>
+                <div className="line-actions">
+                  <button
+                    type="button"
+                    className="secondary"
+                    disabled={!!status}
+                    onClick={() => onRemove(item)}
+                  >
+                    {submitted ? "Withdraw request" : "Remove"}
+                  </button>
+                  <button
+                    type="button"
+                    className="primary"
+                    disabled={!!status}
+                    onClick={() => onReview(item)}
+                  >
+                    {submitted ? "View details" : "Review order"}
+                  </button>
+                </div>
+              </article>
+            );
+          })}
+        </div>
+      )}
+      {orders.length === 0 && lines.length === 0 ? (
         <div className="empty">
           <PackageOpen size={38} strokeWidth={1.6} />
           <h2>No orders yet</h2>
-          <p>Sample orders for this fleet will appear here after you confirm a quote.</p>
+          <p>Save a quote, request a fleet review or confirm a sample order to see it here.</p>
           <button type="button" className="primary" onClick={onFind}>
             Find a part
           </button>
         </div>
-      ) : (
+      ) : orders.length > 0 ? (
         <div className="order-list">
+          <h2>Order history</h2>
           {orders
             .slice()
             .reverse()
@@ -252,7 +412,7 @@ export function OrderHistory({
               <Receipt key={order.id} fleet={fleet} order={order} onCheckout={onCheckout} />
             ))}
         </div>
-      )}
+      ) : null}
     </section>
   );
 }

@@ -7,7 +7,12 @@ const hub = z.string().regex(/^[A-Z]{3}$/);
 const sku = z.string().regex(/^[A-Z0-9][A-Z0-9-]{1,39}$/);
 const id = z.string().regex(/^[0-9A-F]{8}$/);
 const cents = z.int().min(0).max(100_000_000);
-const selection = z.strictObject({ company_id: company, unit_number: unit, hub_id: hub });
+const selection = z.strictObject({
+  company_id: company,
+  unit_number: unit,
+  hub_id: hub,
+  priority: z.literal("roadside").optional(),
+});
 const record = selection.extend({
   id,
   sku,
@@ -69,10 +74,13 @@ export type AssistantAnswer = {
   provider: ProviderName;
   message: string;
   options: string[];
+  listings?: DemoQuote[];
+  comparison?: boolean;
   quote?: DemoQuote;
   proof?: QuoteProof;
   citation?: Source;
   showLocations?: boolean;
+  requiresHubChange?: boolean;
   showPolicy?: boolean;
   tools: string[];
 };

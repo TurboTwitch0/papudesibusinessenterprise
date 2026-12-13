@@ -22,6 +22,10 @@ const truck = z.strictObject({
   year,
   make: label,
   model: label,
+  engine: label,
+  vin_tail: z.string().regex(/^[0-9A-HJ-NPR-Z]{6}$/),
+  home_hub: hubId,
+  preapproval_cents: price,
 });
 
 const fitment = z
@@ -30,18 +34,23 @@ const fitment = z
     model: label,
     from: year,
     to: year,
+    verify_vin: z.literal(true).optional(),
+    engines: z.array(label).min(1).optional(),
   })
   .refine((range) => range.from <= range.to, "Invalid fitment year range");
 
 export const catalogSchema = z.strictObject({
   currency: z.literal("USD"),
-  hubs: z.array(z.strictObject({ hub_id: hubId, name: label })).min(1),
+  hubs: z
+    .array(z.strictObject({ hub_id: hubId, name: label, express_minutes: z.int().min(5).max(180) }))
+    .min(1),
   parts: z
     .array(
       z.strictObject({
         sku,
         name: label,
         category,
+        sourcing: z.enum(["OEM", "Aftermarket"]).optional(),
         aliases: z.array(label),
         price_cents: price,
         stock: z.record(hubId, z.int().nonnegative()),
@@ -111,4 +120,5 @@ export type Selection = {
   company_id: string;
   unit_number: string;
   hub_id: string;
+  priority?: "roadside";
 };

@@ -1,102 +1,15 @@
-import { ArrowUpRight, ChevronDown, LayoutGrid, Send, SquarePen } from "lucide-react";
+import { Camera, ChevronDown, LayoutGrid, Send, SquarePen } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { DemoFleet, Part, Selection } from "@/mock/schema";
 import { truckDetails } from "@/mock/selection";
-import { type DemoOrder, fitsTruck, inventory, money } from "@/mock/simulation";
+import type { DemoOrder } from "@/mock/simulation";
 import type { Turn } from "./api";
 import { Dialog } from "./Dialogs";
 import { QuoteCard, Receipt } from "./Orders";
-import { AssistantIcon, PartPhoto } from "./Visuals";
-
-function Welcome({
-  fleet,
-  selection,
-  orders,
-  onAsk,
-  onBrowse,
-}: {
-  fleet: DemoFleet;
-  selection: Selection;
-  orders: DemoOrder[];
-  onAsk: (text: string) => void;
-  onBrowse: () => void;
-}) {
-  const { truck } = truckDetails(fleet, selection);
-  const [showQuestions, setShowQuestions] = useState(false);
-  return (
-    <>
-      <div className="welcome">
-        <AssistantIcon />
-        <div>
-          <h1>What part do you need?</h1>
-          <p>
-            Check fit, stock and fleet coverage.{" "}
-            <button
-              type="button"
-              className="try-question"
-              aria-haspopup="dialog"
-              onClick={() => setShowQuestions(true)}
-            >
-              Try a question <ArrowUpRight size={15} />
-            </button>
-          </p>
-        </div>
-      </div>
-      {showQuestions && (
-        <Dialog title="Try a question" onClose={() => setShowQuestions(false)}>
-          <div className="stack question-list">
-            <p>
-              Check {fleet.name}’s catalog for unit #{truck.unit_number}.
-            </p>
-            {[
-              "Which parts are fully covered?",
-              "Which parts are in stock?",
-              "Which parts require approval?",
-              "Where can I pick up a battery?",
-            ].map((question) => (
-              <button
-                type="button"
-                className="secondary"
-                key={question}
-                onClick={() => {
-                  setShowQuestions(false);
-                  onAsk(question);
-                }}
-              >
-                {question} <ArrowUpRight size={17} />
-              </button>
-            ))}
-          </div>
-        </Dialog>
-      )}
-      <div className="section-head popular-head">
-        <h2>Popular parts</h2>
-        <button type="button" className="text-button" onClick={onBrowse} aria-haspopup="dialog">
-          <LayoutGrid size={16} /> Browse all parts
-        </button>
-      </div>
-      <div className="popular-parts">
-        {fleet.parts.slice(0, 4).map((part) => {
-          const stock = inventory(part, selection, orders).available;
-          const fits = fitsTruck(part, truck);
-          const detail = !fits ? "Doesn’t fit" : stock ? `${stock} in stock` : "Out of stock";
-          return (
-            <button key={part.sku} type="button" className="part-card" onClick={() => onAsk(part.name)}>
-              <PartPhoto part={part} />
-              <span className="tile-label">
-                <strong>{part.name}</strong>
-                <span className="tile-info">
-                  <span>{money(part.price_cents)}</span>
-                  <span className={stock && fits ? "good" : "warning"}>{detail}</span>
-                </span>
-              </span>
-            </button>
-          );
-        })}
-      </div>
-    </>
-  );
-}
+import { AssistantIcon, Roadside } from "./Visuals";
+import { Scanner } from "./Scanner";
+import { PopularParts, Starters, ListingChoices } from "./PartCards";
+import type { OrderLine } from "@/mock/worklist";
 
 function Choices({
   message,
@@ -133,6 +46,10 @@ export function Assistant({
   selection,
   turns,
   orders,
+  lines,
+  onAdd,
+  onOrders,
+  onPriority,
   onAsk,
   onBrowse,
   onEdit,
@@ -147,6 +64,10 @@ export function Assistant({
   selection: Selection;
   turns: Turn[];
   orders: DemoOrder[];
+  lines: OrderLine[];
+  onAdd: (line: OrderLine) => void;
+  onOrders: () => void;
+  onPriority: () => void;
   onAsk: (text: string) => void;
   onBrowse: () => void;
   onEdit: () => void;
@@ -158,6 +79,7 @@ export function Assistant({
   status: string;
 }) {
   const [draft, setDraft] = useState("");
+  const [scan, setScan] = useState(false);
   const input = useRef<HTMLInputElement>(null);
   const log = useRef<HTMLDivElement>(null);
   const { truck, hub } = truckDetails(fleet, selection);
@@ -167,12 +89,26 @@ export function Assistant({
     if (!last || !log.current) return;
     const latest = log.current.lastElementChild as HTMLElement;
     log.current.scrollTop = latest.offsetTop;
-    if (log.current.scrollHeight === log.current.clientHeight && latest.offsetTop > 0) {
+    if (
+      log.current.scrollHeight === log.current.clientHeight &&
+      (latest.offsetTop > 0 || latest.getBoundingClientRect().bottom > window.innerHeight - 64)
+    ) {
       latest.scrollIntoView({ block: "start" });
     } else {
       window.scrollTo(0, 0);
     }
   }, [last]);
+
+  function prefill(part: Part) {
+    setScan(false);
+    setDraft(
+      `Will the ${part.name.toLowerCase()} (${part.sku}) fit unit #${truck.unit_number}, and what will I pay?`,
+    );
+    requestAnimationFrame(() => {
+      input.current?.focus({ preventScroll: true });
+      input.current?.scrollIntoView({ block: "nearest" });
+    });
+  }
 
   function submit(text: string) {
     if (!text.trim() || status) return;
@@ -182,9 +118,20 @@ export function Assistant({
   }
 
   return (
-    <section className={`panel assistant${last ? " chatting" : ""}`} aria-label="Parts assistant">
+    <section
+      className={last ? "panel assistant chatting" : "assistant start-screen"}
+      aria-label="Parts assistant"
+    >
       {!last ? (
-        <Welcome fleet={fleet} selection={selection} orders={orders} onAsk={submit} onBrowse={onBrowse} />
+        <PopularParts
+          fleet={fleet}
+          selection={selection}
+          orders={orders}
+          onAsk={submit}
+          onBrowse={onBrowse}
+          onPrefill={prefill}
+          busy={!!status}
+        />
       ) : (
         <>
           <div className="section-head chat-header">
@@ -201,6 +148,7 @@ export function Assistant({
               </span>
               <span className="sr-only">Change truck, fleet or pickup hub</span>
             </button>
+            <Roadside active={!!selection.priority} onChange={onPriority} busy={!!status} />
             <button
               type="button"
               className="text-button"
@@ -228,12 +176,25 @@ export function Assistant({
                       fleet={fleet}
                       quote={currentQuote}
                       orders={orders}
+                      lines={lines}
+                      onAdd={onAdd}
+                      onOrders={onOrders}
                       answer={turn.answer}
                       busy={Boolean(status)}
                       onRefresh={() => submit(currentQuote.part.sku)}
                       onSwitchHub={onSwitchHub}
                       onConfirm={() => onConfirm(turn)}
                       onEdit={onEdit}
+                    />
+                  ) : turn === last && turn.answer.listings?.length ? (
+                    <ListingChoices
+                      answer={turn.answer}
+                      fleet={fleet}
+                      onAsk={submit}
+                      lines={lines}
+                      onAdd={onAdd}
+                      onOrders={onOrders}
+                      busy={!!status}
                     />
                   ) : turn === last ? (
                     <Choices
@@ -255,52 +216,84 @@ export function Assistant({
           </div>
         </>
       )}
-      {status && (
-        <p className="request-status" role="status">
-          {status}
-        </p>
-      )}
-      {error && (
-        <p role="alert" className="blocked">
-          {error}
-        </p>
-      )}
-      <form
-        className="composer"
-        onSubmit={(e) => {
-          e.preventDefault();
-          submit(draft);
-        }}
-      >
-        <button
-          type="button"
-          className="icon-button browse-button"
-          aria-label="Browse catalog"
-          title="Browse catalog"
-          onClick={onBrowse}
+      <div className={last ? "chat-input" : "assistant-dock panel"}>
+        {!last && (
+          <div className="guidance">
+            <span className="guide-label">
+              <AssistantIcon /> Ask the assistant
+            </span>
+            <Starters fleet={fleet} selection={selection} busy={!!status} onAsk={submit} />
+          </div>
+        )}
+        {status && (
+          <div className="assistant-busy" role="status">
+            <span className="skeleton-box" />
+            <span>
+              {status}
+              <span className="skeleton-bar" />
+            </span>
+          </div>
+        )}
+        {error && (
+          <p role="alert" className="blocked">
+            {error}
+          </p>
+        )}
+        <form
+          className="composer"
+          onSubmit={(e) => {
+            e.preventDefault();
+            submit(draft);
+          }}
         >
-          <LayoutGrid size={21} />
-        </button>
-        <input
-          aria-label="Ask about a part or SKU"
-          ref={input}
-          maxLength={240}
-          autoComplete="off"
-          readOnly={!!status}
-          placeholder="Ask about a part or SKU…"
-          enterKeyHint="send"
-          value={draft}
-          onChange={(event) => setDraft(event.target.value)}
-        />
-        <button
-          type="submit"
-          className="send"
-          aria-label="Send message"
-          disabled={!draft.trim() || !!status}
-        >
-          <Send size={21} strokeWidth={2.2} />
-        </button>
-      </form>
+          <button
+            type="button"
+            className="icon-button browse-button"
+            aria-label="Browse catalog"
+            title="Browse catalog"
+            aria-haspopup="dialog"
+            disabled={!!status}
+            onClick={onBrowse}
+          >
+            <LayoutGrid size={21} />
+          </button>
+          <input
+            aria-label="Ask about a part or SKU"
+            ref={input}
+            maxLength={240}
+            autoComplete="off"
+            readOnly={!!status}
+            placeholder="Ask about a part or SKU…"
+            enterKeyHint="send"
+            value={draft}
+            onChange={(event) => setDraft(event.target.value)}
+          />
+          <button
+            type="button"
+            className="icon-button camera-button"
+            title="Scan a part label or choose a photo"
+            aria-label="Scan a part or upload a photo"
+            aria-haspopup="dialog"
+            disabled={!!status}
+            onClick={() => setScan(true)}
+          >
+            <Camera size={22} />
+          </button>
+          <button
+            type="submit"
+            className="send"
+            aria-label="Send message"
+            disabled={!draft.trim() || !!status}
+          >
+            <Send size={21} strokeWidth={2.2} />
+          </button>
+        </form>
+      </div>
+      {scan && (
+        <Dialog title="Scan a part" onClose={() => setScan(false)}>
+          <Scanner fleet={fleet} onSelect={prefill} />
+        </Dialog>
+      )}
     </section>
   );
 }

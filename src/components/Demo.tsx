@@ -13,6 +13,7 @@ import { useEffect, useRef, useState } from "react";
 import type { DemoFleet, FleetOption, Selection } from "@/mock/schema";
 import { loadSession, storeSession } from "@/mock/session";
 import type { DemoOrder } from "@/mock/simulation";
+import { lineKey, type OrderLine, readLines, saveLines } from "@/mock/worklist";
 import { Assistant } from "./Assistant";
 import { askAssistant, type Turn, updateOrder } from "./api";
 import { Catalog, DemoSettings, Dialog, MockCheckout, TruckForm } from "./Dialogs";
@@ -68,6 +69,9 @@ export function Demo({ directory, fleet, selection: initialSelection }: DemoProp
   const [overlay, setOverlay] = useState<Overlay>(null);
   // Render identical stock on the server and the first browser pass. Restore this tab before writing.
   const [orders, setOrders] = useState<DemoOrder[]>([]);
+  const [lines, setLines] = useState<OrderLine[]>([]);
+  const approvals = lines.filter((item) => item.action !== "saved").length;
+  const count = lines.length + orders.filter((order) => order.status !== "cancelled").length;
   const [restored, setRestored] = useState(false);
   const [turns, setTurns] = useState<Turn[]>([]);
   const [error, setError] = useState("");
@@ -82,6 +86,7 @@ export function Demo({ directory, fleet, selection: initialSelection }: DemoProp
   useEffect(() => {
     const saved = loadSession(fleet);
     setOrders(saved);
+    setLines(readLines(fleet));
     const linked = window.location.hash.match(/^#checkout-([0-9A-F]{8})$/)?.[1];
     if (linked && saved.some((o) => o.id === linked && o.status === "pending")) {
       setView("orders");
@@ -93,6 +98,9 @@ export function Demo({ directory, fleet, selection: initialSelection }: DemoProp
   useEffect(() => {
     if (restored) storeSession(fleet.company_id, orders);
   }, [restored, fleet.company_id, orders]);
+  useEffect(() => {
+    if (restored) saveLines(fleet.company_id, lines);
+  }, [restored, fleet.company_id, lines]);
 
   async function run(label: string, operation: () => Promise<void>) {
     if (busy.current || !restored) return;
@@ -124,17 +132,50 @@ export function Demo({ directory, fleet, selection: initialSelection }: DemoProp
     setError("");
   }
 
-  function switchHub(hubId: string, sku: string) {
-    if (!fleet.hubs.some((h) => h.hub_id === hubId)) return;
+  function applyContext(next: Selection) {
+    window.history.replaceState(null, "", `/?${new URLSearchParams(next)}`);
+    setSelection(next);
+    setOverlay(null);
+    clearChat();
+  }
+
+  function loadQuestion(next: Selection, question: string, previousSku?: string) {
+    if (next.company_id !== fleet.company_id || !fleet.hubs.some((h) => h.hub_id === next.hub_id)) return;
     const version = generation.current;
     void run("Checking pickup inventory…", async () => {
-      const next = { ...selection, hub_id: hubId };
-      const turn = await askAssistant(sku, next, orders);
+      const turn = await askAssistant(question, next, orders, previousSku);
       if (version !== generation.current) return;
-      window.history.replaceState(null, "", `/?${new URLSearchParams(next)}`);
-      setSelection(next);
+      applyContext(next);
+      setView("chat");
       setTurns([turn]);
     });
+  }
+  function switchHub(hubId: string, sku: string) {
+    loadQuestion({ ...selection, hub_id: hubId }, sku);
+  }
+
+  function togglePriority() {
+    if (busy.current) return;
+    const next = { ...selection };
+    if (next.priority) delete next.priority;
+    else next.priority = "roadside";
+    const last = turns.at(-1);
+    const sku = last?.answer.quote?.part.sku;
+    // Re-run the original question, including any hub constraints, under the new priority.
+    if (view === "chat" && last && (sku || last.answer.listings) && !orders.some((o) => o.id === last.id)) {
+      loadQuestion(next, last.input, sku);
+    } else applyContext(next);
+  }
+
+  function removeLine(context: Selection, sku: string) {
+    setLines((prev) => prev.filter((item) => lineKey(item.context, item.sku) !== lineKey(context, sku)));
+  }
+  function addLine(line: OrderLine) {
+    if (busy.current) return;
+    setLines((prev) => [
+      line,
+      ...prev.filter((item) => lineKey(item.context, item.sku) !== lineKey(line.context, line.sku)),
+    ]);
   }
 
   function confirm(turn: Turn) {
@@ -149,6 +190,7 @@ export function Demo({ directory, fleet, selection: initialSelection }: DemoProp
         quote: proof,
       });
       setOrders(result.orders);
+      removeLine(selection, result.order.sku);
       if (result.paymentLink && result.order.status === "pending") {
         window.history.replaceState(null, "", result.paymentLink.url);
         setOverlay({ checkoutId: result.order.id });
@@ -232,10 +274,19 @@ export function Demo({ directory, fleet, selection: initialSelection }: DemoProp
             <button
               type="button"
               aria-current={view === "orders" ? "page" : undefined}
+              aria-describedby="order-count"
+              title={`${count} active items · ${approvals} awaiting review`}
               onClick={() => setView("orders")}
             >
-              <Package size={20} /> My orders
+              <Package size={20} />
+              <span>My orders</span>
+              <span aria-live="polite" className={`order-count${count ? " has-items" : ""}`}>
+                {count}
+              </span>
             </button>
+            <span id="order-count" className="sr-only" aria-live="polite">
+              {approvals} awaiting review
+            </span>
           </nav>
           <ThemeButton />
           <button
@@ -257,14 +308,25 @@ export function Demo({ directory, fleet, selection: initialSelection }: DemoProp
 
       <main className="shell">
         {(view === "orders" || turns.length === 0) && (
-          <TruckBanner fleet={fleet} selection={selection} onEdit={edit} />
+          <TruckBanner
+            fleet={fleet}
+            selection={selection}
+            busy={!!status}
+            onEdit={edit}
+            onPriority={togglePriority}
+          />
         )}
         {view === "chat" ? (
           <Assistant
+            key={`${selection.company_id}/${selection.unit_number}/${selection.hub_id}`}
             fleet={fleet}
             selection={selection}
             turns={turns}
             orders={orders}
+            lines={lines}
+            onPriority={togglePriority}
+            onAdd={addLine}
+            onOrders={() => setView("orders")}
             onAsk={ask}
             onBrowse={() => {
               if (!busy.current) setOverlay("catalog");
@@ -281,6 +343,10 @@ export function Demo({ directory, fleet, selection: initialSelection }: DemoProp
           <OrderHistory
             fleet={fleet}
             orders={orders}
+            lines={lines}
+            onRemove={(item) => removeLine(item.context, item.sku)}
+            onReview={(item) => loadQuestion(item.context, item.sku)}
+            status={status}
             onCheckout={checkout}
             onFind={() => {
               clearChat();
@@ -294,7 +360,7 @@ export function Demo({ directory, fleet, selection: initialSelection }: DemoProp
           </p>
         )}
         <footer>
-          <ShieldCheck size={16} /> Demo only. No real orders or payments.
+          <ShieldCheck size={15} /> Demo only. No real orders or payments.
         </footer>
       </main>
 
@@ -306,6 +372,7 @@ export function Demo({ directory, fleet, selection: initialSelection }: DemoProp
             onReset={() => {
               clearChat();
               setOrders([]);
+              setLines([]);
               setView("chat");
               close();
             }}
@@ -314,17 +381,12 @@ export function Demo({ directory, fleet, selection: initialSelection }: DemoProp
       )}
       {overlay === "truck" && (
         <Dialog title="Truck details" onClose={close}>
-          <TruckForm directory={directory} selection={selection} onClose={close} />
+          <TruckForm directory={directory} selection={selection} onClose={close} onApply={applyContext} />
         </Dialog>
       )}
       {overlay === "catalog" && (
-        <Dialog title="Parts catalog" onClose={close}>
-          <Catalog
-            fleet={fleet}
-            selection={selection}
-            orders={orders}
-            onSelect={(part) => ask(part.name)}
-          />
+        <Dialog title="Parts catalog" onClose={close} drawer>
+          <Catalog fleet={fleet} selection={selection} orders={orders} onSelect={(part) => ask(part.sku)} />
         </Dialog>
       )}
       {payment && (

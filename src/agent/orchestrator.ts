@@ -51,9 +51,11 @@ async function validateLedger(fleet: DemoFleet, saved: DemoOrder[], session: Dem
 export function create_payment_link(order: DemoOrder) {
   if (order.status !== "pending" || order.driver_cents <= 0)
     throw new DemoError("This order does not need a payment.");
-  const { company_id, unit_number, hub_id } = order;
+  const { company_id, unit_number, hub_id, priority } = order;
+  const search = new URLSearchParams({ company_id, unit_number, hub_id });
+  if (priority) search.set("priority", priority);
   return {
-    url: `/?${new URLSearchParams({ company_id, unit_number, hub_id })}#checkout-${order.id}`,
+    url: `/?${search}#checkout-${order.id}`,
     amount_cents: order.driver_cents,
     currency: order.currency,
   };
@@ -79,19 +81,19 @@ function listParts(
   orders: DemoOrder[],
   { filter, inStock }: Extract<Intent, { kind: "list" }>,
 ): AssistantAnswer {
-  const options = fleet.parts
-    .filter((part) => {
-      const { quote: q } = offer(fleet, context, part.sku, orders);
+  const listings = fleet.parts
+    .map((part) => offer(fleet, context, part.sku, orders).quote)
+    .filter((q) => {
       if (!q.fits || (inStock && q.stock.available <= 0)) return false;
       switch (filter) {
         case "fleet":
           return q.due === 0;
         case "covered":
-          return q.due !== null && q.due < part.price_cents;
+          return q.due !== null && q.due < q.part.price_cents;
         case "stock":
           return q.stock.available > 0;
         case "approval":
-          return q.rule?.coverage.kind === "approval";
+          return q.approval;
         case "uncovered":
           return q.rule?.coverage.kind === "uncovered";
         case "deductible":
@@ -101,13 +103,19 @@ function listParts(
         default:
           return true;
       }
-    })
-    .map((p) => p.sku);
+    });
+  if (context.priority)
+    listings.sort(
+      (a, b) =>
+        Number(b.canOrder) - Number(a.canOrder) ||
+        Number(b.stock.available > 0) - Number(a.stock.available > 0),
+    );
+  const options = listings.map((q) => q.part.sku);
   const label = {
     all: "These parts fit the selected truck.",
     fleet: "Your fleet covers these parts in full for the standard service shown.",
     covered: "Your fleet pays some or all of the cost of these parts. Choose one for the coverage terms.",
-    stock: "These parts fit and are available at the active pickup hub.",
+    stock: `These parts fit and are in stock at ${listings[0]?.hub.name}. ${context.priority ? "Priority pickup is listed first." : "Select a part for coverage details."}`,
     approval: "These parts require fleet manager review.",
     deductible: "Your policy applies a driver deductible to these parts.",
     uncovered: "Your policy excludes these parts. The driver pays the full price.",
@@ -120,6 +128,7 @@ function listParts(
       ? label + (inStock ? " Only parts in stock at your pickup hub are shown." : "")
       : "No matching parts for this truck. Try a different part or hub.",
     options,
+    listings,
     tools: catalogSteps,
   };
 }
@@ -143,6 +152,28 @@ async function answer(
       tools: [],
     };
   if (intent.kind === "list") return listParts(fleet, context, orders, intent);
+  if (intent.kind === "compare") {
+    const listings = intent.skus.map((sku) => offer(fleet, context, sku, orders).quote);
+    if (listings.length < 2) {
+      return {
+        kind: "answer",
+        provider: "local",
+        options: intent.skus,
+        message:
+          "This fleet doesn’t list both types of air filter. Choose an available part to check fit and price.",
+        tools: ["check_part_catalog"],
+      };
+    }
+    return {
+      kind: "answer",
+      provider: "local",
+      options: intent.skus,
+      listings,
+      comparison: true,
+      message: `Air filters for unit #${context.unit_number} at ${listings[0].hub.name}. Choose a filter to check its policy and review the quote.`,
+      tools: catalogSteps,
+    };
+  }
   const { quote, citation } = offer(fleet, context, intent.sku, orders);
   let id = makeID();
   while (orders.some((o) => o.id === id)) id = makeID();
@@ -160,6 +191,7 @@ async function answer(
     citation,
     proof,
     showLocations: intent.locations,
+    requiresHubChange: !!intent.otherHub,
     showPolicy: intent.policy,
     tools: quote.fits ? catalogSteps : ["check_part_catalog"],
   };
@@ -177,6 +209,7 @@ export async function submit_order(
   if (existing) {
     if (
       existing.sku !== proof.sku ||
+      existing.priority !== context.priority ||
       existing.hub_id !== context.hub_id ||
       existing.unit_number !== context.unit_number
     )

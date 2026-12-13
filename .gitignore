@@ -50,3 +50,6 @@ next-env.d.ts
 # Host-specific output and local Site identity
 /dist/
 /.openai/
+
+# Built from pinned npm dependencies on prebuild and predev.
+/public/scan/
