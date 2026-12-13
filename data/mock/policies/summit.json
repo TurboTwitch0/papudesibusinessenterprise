@@ -1,0 +1,50 @@
+{
+  "company_id": "summit",
+  "document_id": "SF-MAINT-01",
+  "title": "Summit Freight maintenance policy",
+  "version": "1.0",
+  "rules": [
+    {
+      "section": "1.1",
+      "category": "oil_filter",
+      "text": "Summit covers 100% of a replacement oil filter for routine service.",
+      "coverage": { "kind": "fleet" }
+    },
+    {
+      "section": "1.2",
+      "category": "brakes",
+      "text": "For worn brake pads, the driver pays the first $35. Summit covers the balance.",
+      "coverage": { "kind": "deductible", "deductible_cents": 3500 }
+    },
+    {
+      "section": "1.3",
+      "category": "air_filter",
+      "text": "Air filter replacement requires fleet manager approval before ordering. The driver share is determined at review.",
+      "coverage": { "kind": "approval" }
+    },
+    {
+      "section": "2.1",
+      "category": "lighting",
+      "text": "Replacement headlights are excluded. The driver pays the full price.",
+      "coverage": { "kind": "uncovered" }
+    },
+    {
+      "section": "2.2",
+      "category": "belt",
+      "text": "Summit covers 80% of a replacement serpentine belt.",
+      "coverage": { "kind": "percentage", "fleet_percent": 80 }
+    },
+    {
+      "section": "3.1",
+      "category": "battery",
+      "text": "The fleet covers 100% of a replacement starter battery.",
+      "coverage": { "kind": "fleet" }
+    },
+    {
+      "section": "3.2",
+      "category": "fuel_filter",
+      "text": "Summit covers 100% of a replacement fuel filter for routine service.",
+      "coverage": { "kind": "fleet" }
+    }
+  ]
+}

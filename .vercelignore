@@ -1,0 +1,13 @@
+.env*
+.git/
+.next/
+.vercel/
+.openai/
+node_modules/
+*.tsbuildinfo
+test-results/
+playwright-report/
+docs/
+dist/
+out/
+*.zip

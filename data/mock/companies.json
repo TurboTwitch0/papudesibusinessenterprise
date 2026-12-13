@@ -1,0 +1,37 @@
+[
+  {
+    "company_id": "summit",
+    "name": "Summit Freight",
+    "trucks": [
+      { "unit_number": "4821", "year": 2023, "make": "Freightliner", "model": "Cascadia" },
+      { "unit_number": "6174", "year": 2021, "make": "Volvo", "model": "VNL 760" }
+    ],
+    "hub_ids": ["DAL", "MEM"],
+    "catalog": [
+      { "sku": "OF-1842", "price_cents": 4295 },
+      { "sku": "BP-4707", "price_cents": 18450 },
+      { "sku": "AF-2250" },
+      { "sku": "HL-9080" },
+      { "sku": "SB-8200" },
+      { "sku": "BAT-31" },
+      { "sku": "FF-8490" }
+    ]
+  },
+  {
+    "company_id": "pioneer",
+    "name": "Pioneer Transport",
+    "trucks": [
+      { "unit_number": "7920", "year": 2024, "make": "Freightliner", "model": "Cascadia" },
+      { "unit_number": "3305", "year": 2022, "make": "Kenworth", "model": "T680" }
+    ],
+    "hub_ids": ["PHX", "DAL"],
+    "catalog": [
+      { "sku": "OF-1842" },
+      { "sku": "BP-4707" },
+      { "sku": "AF-2250", "price_cents": 6995 },
+      { "sku": "HL-9080", "price_cents": 22900 },
+      { "sku": "BAT-31" },
+      { "sku": "ALT-160" }
+    ]
+  }
+]

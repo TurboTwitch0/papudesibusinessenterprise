@@ -1,0 +1,107 @@
+{
+  "currency": "USD",
+  "hubs": [
+    { "hub_id": "DAL", "name": "Dallas, TX" },
+    { "hub_id": "MEM", "name": "Memphis, TN" },
+    { "hub_id": "PHX", "name": "Phoenix, AZ" }
+  ],
+  "parts": [
+    {
+      "sku": "OF-1842",
+      "name": "Oil filter",
+      "aliases": ["engine oil filter", "oil filters", "oil change", "lube filter"],
+      "category": "oil_filter",
+      "price_cents": 4895,
+      "fits": [
+        { "make": "Freightliner", "model": "Cascadia", "from": 2020, "to": 2025 },
+        { "make": "Kenworth", "model": "T680", "from": 2021, "to": 2024 }
+      ],
+      "stock": { "DAL": 18, "MEM": 5, "PHX": 8 }
+    },
+    {
+      "sku": "BP-4707",
+      "name": "Brake pads",
+      "aliases": ["brake pad", "brakes", "front brake pads", "brake pad set"],
+      "category": "brakes",
+      "price_cents": 19900,
+      "fits": [
+        { "make": "Freightliner", "model": "Cascadia", "from": 2019, "to": 2025 },
+        { "make": "Volvo", "model": "VNL 760", "from": 2020, "to": 2023 }
+      ],
+      "stock": { "DAL": 6, "MEM": 1, "PHX": 4 }
+    },
+    {
+      "sku": "AF-2250",
+      "name": "Air filter",
+      "aliases": ["air filters", "engine air filter", "intake filter", "air cleaner"],
+      "category": "air_filter",
+      "price_cents": 7900,
+      "fits": [
+        { "make": "Freightliner", "model": "Cascadia", "from": 2020, "to": 2025 },
+        { "make": "Volvo", "model": "VNL 760", "from": 2020, "to": 2023 },
+        { "make": "Kenworth", "model": "T680", "from": 2021, "to": 2024 }
+      ],
+      "stock": { "DAL": 9, "MEM": 3, "PHX": 10 }
+    },
+    {
+      "sku": "HL-9080",
+      "name": "Headlight",
+      "aliases": ["headlights", "head light", "headlamp", "headlamps", "headlight assembly"],
+      "category": "lighting",
+      "price_cents": 24995,
+      "fits": [
+        { "make": "Freightliner", "model": "Cascadia", "from": 2021, "to": 2025 }
+      ],
+      "stock": { "DAL": 3, "MEM": 0, "PHX": 2 }
+    },
+    {
+      "sku": "SB-8200",
+      "name": "Serpentine belt",
+      "aliases": ["belt", "drive belt", "fan belt"],
+      "category": "belt",
+      "price_cents": 6440,
+      "fits": [
+        { "make": "Freightliner", "model": "Cascadia", "from": 2019, "to": 2023 },
+        { "make": "Volvo", "model": "VNL 760", "from": 2018, "to": 2024 }
+      ],
+      "stock": { "DAL": 4, "MEM": 7, "PHX": 0 }
+    },
+    {
+      "sku": "BAT-31",
+      "name": "Battery",
+      "aliases": ["batteries", "starter battery", "truck battery", "group 31"],
+      "category": "battery",
+      "price_cents": 19499,
+      "fits": [
+        { "make": "Freightliner", "model": "Cascadia", "from": 2019, "to": 2025 },
+        { "make": "Volvo", "model": "VNL 760", "from": 2020, "to": 2024 },
+        { "make": "Kenworth", "model": "T680", "from": 2020, "to": 2024 }
+      ],
+      "stock": { "DAL": 0, "MEM": 5, "PHX": 11 }
+    },
+    {
+      "sku": "FF-8490",
+      "name": "Fuel filter",
+      "aliases": ["fuel filters", "diesel filter", "fuel water separator"],
+      "category": "fuel_filter",
+      "price_cents": 3699,
+      "fits": [
+        { "make": "Freightliner", "model": "Cascadia", "from": 2021, "to": 2025 },
+        { "make": "Volvo", "model": "VNL 760", "from": 2020, "to": 2022 }
+      ],
+      "stock": { "DAL": 13, "MEM": 6, "PHX": 0 }
+    },
+    {
+      "sku": "ALT-160",
+      "name": "Alternator",
+      "aliases": ["alternators", "charging system"],
+      "category": "alternator",
+      "price_cents": 31950,
+      "fits": [
+        { "make": "Freightliner", "model": "Cascadia", "from": 2020, "to": 2025 },
+        { "make": "Kenworth", "model": "T680", "from": 2021, "to": 2024 }
+      ],
+      "stock": { "DAL": 2, "MEM": 0, "PHX": 3 }
+    }
+  ]
+}

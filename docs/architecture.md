@@ -1,0 +1,98 @@
+# Phase 1 architecture
+
+OrbitTrucks is a Next.js 16 App Router project with React, TypeScript, and Zod. All parts, availability, policy decisions, and payments are examples. The [quick start](../README.md#start-locally) uses the completed project. No separate API process, database, vector store, or credentials are needed.
+
+## How one request works
+
+```text
+Local JSON ──► server-only validation ──► selected fleet snapshot
+                                                      │
+                                       truck + hub + part name or SKU
+                                                      │
+                                     fit + available units + price
+                                                      │
+                                     fleet policy rule + driver share
+                                                      │
+                      no fit, no stock, no rule ◄── quote ──► manager review
+                               stop                   │             stop
+                                              explicit confirmation
+                                               /                 \
+                                        $0 due                  positive due
+                                      fleet-covered              draft + hold
+                                          │                     /            \
+                                          │            mock payment          cancel
+                                          │                 │                  │
+                                    confirmed ◄─────────────┘            release hold
+                                   deduct one unit
+```
+
+1. **Context.** The page reads `company_id`, `unit_number`, and `hub_id`. Omitted values use the first declared option. Invalid, repeated, or mismatched values stop the walkthrough. The driver can review the selected truck on the banner or change it before confirming.
+2. **Catalog.** The server validates the local JSON and sends only the selected fleet’s listings, prices, hub stock, and policy, along with the fictional fleet directory for switching. The browser matches whole names, aliases, and SKUs. Broad matches prompt a choice. Fitment requires the make, model, and inclusive year range.
+3. **Coverage.** A category on a part selects a rule in the current fleet’s policy. The policy supplies explanatory text, a section reference, and structured coverage terms. All prices and stock come from the catalog and the fleet’s catalog overrides.
+4. **Quote.** The demo shows quantity one, price, stock at pickup, compatibility, policy, and amount due. An unresolved approval or missing rule has no numeric driver amount. Missing coverage, an incompatible truck, or unavailable stock prevents confirmation.
+5. **Order.** Only the active quote’s confirmation button can create a sample order. The simulation rechecks the selection, price, driver share, and availability. Reusing an order ID does not create a second order. A driver payment is simulated in a local dialog. No financial information is collected.
+
+## Data contracts
+
+| File | Key fields | What to edit |
+| --- | --- | --- |
+| [companies.json](../data/mock/companies.json) | `company_id`, `trucks[]`, `hub_ids[]`, `catalog[]` | Truck make, model, year, unit number, allowed pickup hubs, and a SKU allowlist. A listing can override `price_cents` |
+| [parts.json](../data/mock/parts.json) | `currency`, `hubs[]`, `parts[]` | Each part has a unique SKU, name, aliases, category, base price, fit ranges, and stock by hub |
+| [summit.json](../data/mock/policies/summit.json) and [pioneer.json](../data/mock/policies/pioneer.json) | `company_id`, `document_id`, `title`, `version`, `rules[]` | One document per fleet, with a section, category, sample rule text, and structured coverage per rule |
+| [schema.ts](../src/mock/schema.ts) | Runtime Zod schemas and inferred types | Required fields, identifiers, categories, ranges, nonnegative inventory, and allowed coverage shapes |
+| [fixtures.ts](../src/mock/fixtures.ts) | Reference and uniqueness checks | Reject unknown hubs and SKUs, duplicate keys, invalid fleet selections, and missing policy files |
+| [simulation.ts](../src/mock/simulation.ts) | `DemoQuote`, `DemoOrder`, `DemoPayment` | Local decisions, order states, exact amount checks, and stock changes |
+
+### Price and coverage
+
+Money uses integer USD cents. The sample price is the entire total for a single pickup item. Taxes, shipping, bulk quantities, VIN-level fitment, and repair-specific exceptions are outside this fixture set.
+
+| Coverage kind | Driver share |
+| --- | --- |
+| `fleet` | Zero |
+| `deductible` | The smaller of `price_cents` and `deductible_cents` |
+| `percentage` | Round the driver’s remaining percentage to the nearest cent, with half cents rounded up |
+| `uncovered` | Full price |
+| `approval` | Unknown until review. The demo stops here |
+
+For Summit’s `BP-4707`, the $199.00 catalog price becomes $184.50 under the contract. Policy section 1.2 sets a $35.00 deductible. The fleet share is $149.50. With six items initially on hand, confirming the quote creates one pending hold, leaving five available. The local `payment.completed` event must match fleet, order ID, currency, and $35.00 amount. Success leaves five on hand, zero held, and five available. A repeat event has no effect. Cancellation before payment restores all six.
+
+### State and trust
+
+The sample order ledger lives in the current tab under a key that includes `company_id`. The server never modifies the fixture files. The browser recomputes inventory from the original stock and the selected fleet’s simulated orders. A warehouse shared by two sample fleets therefore has independent demo counts. Session restore checks records against the current truck, hub, catalog, and policy.
+
+Anyone running the demo can select either fleet and edit browser storage. **Use fictional data only.** The selection menu and per-fleet filtering are for testing. A real deployment will need authenticated fleet membership, server-authoritative quotes and inventory, durable records, and verified payment events.
+
+### Change the fixtures
+
+- To simulate low stock, edit the selected part’s `stock.DAL` in `parts.json` and reset the sample fleet. Each active hub needs a count. Use zero for an empty location.
+- To test a negotiated price, edit `price_cents` on the matching fleet listing. Omit the override to use the base price.
+- To change a deductible, update both the structured `deductible_cents` and its displayed rule text. The calculation reads only the structured field.
+- To add a company, give it a unique ID, trucks, valid hub and SKU references, and one matching policy document. Import that document explicitly in [data.ts](../src/mock/data.ts). No request can supply a filesystem path.
+- After editing fixtures, run `npm run check`. Update the expected results if you intentionally change a test scenario. Restart the dev server if the fixture change has not been picked up.
+
+## How the blank project was created
+
+The supplied archive already includes the app. For reference, these commands reproduce the base Next.js scaffold and dependency choices in a **new empty directory**. They do not generate the custom source, sample JSON, tests, or artwork. Use the supplied lockfile with `npm ci` to reproduce the exact installed versions.
+
+```sh
+mkdir papudesibusinessenterprise
+cd papudesibusinessenterprise
+npx --yes create-next-app@16.5.1 . --ts --biome --app --src-dir --no-tailwind --no-react-compiler --use-npm --import-alias "@/*" --empty --no-agents-md --no-agent-feedback --yes
+npm install --save-exact zod@4.6.7 lucide-react@1.91.0 @fontsource-variable/inter@5.3.2 @fontsource-variable/manrope@5.3.2 server-only@0.0.1
+npm install --save-dev --save-exact sharp@0.35.6 esbuild@0.28.2 @biomejs/biome@2.6.11 @types/node@22.20.8 tsx@4.23.16 @playwright/test@1.66.0 @axe-core/playwright@4.14.1
+```
+
+Biome checks Next.js and React patterns. The local fonts are distributed by Fontsource under their respective Open Font Licenses. The truck and product illustrations are generated examples.
+
+## Phase boundaries
+
+| Phase | Status and scope |
+| --- | --- |
+| **1 · Setup and local mock** | Implemented. Local JSON, runtime schemas, a guided browser walkthrough, and tests |
+| **2 · AI and tools** | The planned `/api/chat` handler will coordinate the provider, fleet-scoped PDF or Markdown retrieval, and deterministic tools |
+| **3 · Free sandbox integrations** | Deferred. Shopify Admin GraphQL will own the catalog and orders. Square Sandbox will collect the driver share. A verified `/api/webhooks/square` handler will reconcile drafts |
+| **4 · Driver portal** | Deferred. Use feedback from the mock walkthrough to build and test the connected driver interface |
+| **5 · Production** | Deferred. Live payments, paid services, custom domains, and DNS are outside this handoff |
+
+The [environment template](../.env.example) reserves server-only settings for later phases. The only implemented business mode is the local demo. Adding a key today cannot activate an integration. The Next.js project includes a Vercel configuration for a sample-only release. Check free-tier eligibility before using a hosted preview for business activity.

@@ -1,0 +1,44 @@
+{
+  "company_id": "pioneer",
+  "document_id": "PT-SERVICE-02",
+  "title": "Pioneer Transport service policy",
+  "version": "2.0",
+  "rules": [
+    {
+      "section": "A.1",
+      "category": "oil_filter",
+      "text": "Drivers pay the first $12 for an oil filter. Pioneer covers the rest.",
+      "coverage": { "kind": "deductible", "deductible_cents": 1200 }
+    },
+    {
+      "section": "A.2",
+      "category": "brakes",
+      "text": "Pioneer covers 100% of the cost of replacement brake pads.",
+      "coverage": { "kind": "fleet" }
+    },
+    {
+      "section": "A.3",
+      "category": "air_filter",
+      "text": "Pioneer covers 75% of an engine air filter replacement.",
+      "coverage": { "kind": "percentage", "fleet_percent": 75 }
+    },
+    {
+      "section": "B.1",
+      "category": "lighting",
+      "text": "The fleet manager must review headlight replacements and determine coverage before an order can be placed.",
+      "coverage": { "kind": "approval" }
+    },
+    {
+      "section": "B.2",
+      "category": "battery",
+      "text": "Battery replacement is excluded. The driver is responsible for the full price.",
+      "coverage": { "kind": "uncovered" }
+    },
+    {
+      "section": "C.1",
+      "category": "alternator",
+      "text": "Pioneer covers 100% of an alternator replacement.",
+      "coverage": { "kind": "fleet" }
+    }
+  ]
+}

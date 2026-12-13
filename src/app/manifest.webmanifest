@@ -1,0 +1,11 @@
+{
+  "name": "OrbitTrucks",
+  "short_name": "OrbitTrucks",
+  "description": "Fleet parts, pickup inventory and driver coverage in one demo.",
+  "display": "standalone",
+  "scope": "/",
+  "start_url": "/",
+  "background_color": "#f4f6f8",
+  "theme_color": "#141e2e",
+  "icons": [{ "src": "/icon.svg", "type": "image/svg+xml", "sizes": "any" }]
+}
