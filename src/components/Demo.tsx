@@ -250,7 +250,12 @@ export function Demo({ directory, fleet, selection: initialSelection }: DemoProp
   };
   return (
     <>
-      <header className="site-header">
+      {!restored && (
+        <div className="sr-only" role="status">
+          Loading this fleet’s saved orders…
+        </div>
+      )}
+      <header className="site-header" inert={!restored}>
         <div className="header-inner">
           <button
             type="button"
@@ -306,7 +311,7 @@ export function Demo({ directory, fleet, selection: initialSelection }: DemoProp
         </div>
       </header>
 
-      <main className="shell">
+      <main className="shell" inert={!restored} aria-busy={!restored}>
         {(view === "orders" || turns.length === 0) && (
           <TruckBanner
             fleet={fleet}

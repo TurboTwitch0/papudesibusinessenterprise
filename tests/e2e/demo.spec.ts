@@ -682,3 +682,34 @@ test("compact part navigation and dark-mode empty states work without motion", a
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog")).toHaveCount(0);
 });
+
+test("first clicks only become available once the current fleet history is ready", async ({ page }) => {
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route(/\/_next\/static\/chunks\/.*\.js(\?.*)?$/, async (route) => {
+    await gate;
+    await route.continue();
+  });
+  const app = page.locator("main.shell");
+  await page.goto("/?unit_number=4821", { waitUntil: "commit" });
+  try {
+    await expect(app).toHaveAttribute("inert", "");
+    await expect(app).toHaveAttribute("aria-busy", "true");
+    await expect(page.locator("header.site-header")).toHaveAttribute("inert", "");
+    const focusable = await app
+      .locator(".quick-button")
+      .first()
+      .evaluate((element) => {
+        element.focus();
+        return document.activeElement === element;
+      });
+    expect(focusable).toBe(false);
+  } finally {
+    release();
+  }
+  await expect(app).toHaveAttribute("aria-busy", "false", { timeout: 15000 });
+  await button(page, "Quick Order · Air filter").click();
+  await expect(quote(page)).toContainText("Pending review");
+});

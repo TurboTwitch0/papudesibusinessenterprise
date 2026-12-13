@@ -1,3 +1,7 @@
+/* Avoid accepting input against the initial, unreserved stock before this tab is ready. */
+body:has(.shell[inert]) {
+  cursor: progress;
+}
 /* App navigation */
 .site-header {
   background: var(--paper);

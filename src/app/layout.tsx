@@ -22,7 +22,10 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en">
-      <body>{children}</body>
+      <body>
+        <noscript>Turn on JavaScript to use the OrbitTrucks parts assistant.</noscript>
+        {children}
+      </body>
     </html>
   );
 }
