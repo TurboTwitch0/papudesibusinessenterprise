@@ -2,6 +2,7 @@
   {
     "company_id": "summit",
     "name": "Summit Freight",
+    "manager": "Sarah Jenkins",
     "trucks": [
       {
         "unit_number": "4821",
@@ -9,9 +10,38 @@
         "make": "Freightliner",
         "model": "Cascadia",
         "engine": "Detroit DD15",
+        "brakes": "Bendix ADB22X",
+        "vin": "1FUJHHDR8PPNS4821",
         "vin_tail": "NS4821",
         "home_hub": "DAL",
-        "preapproval_cents": 50000
+        "preapproval_cents": 50000,
+        "roadside_location": "I-35E N · Mile 432 · Dallas, TX"
+      },
+      {
+        "unit_number": "3104",
+        "year": 2021,
+        "make": "Kenworth",
+        "model": "T680",
+        "engine": "Cummins X15",
+        "brakes": "Bendix ADB22X",
+        "vin": "1XKYD49X0MJFW3104",
+        "vin_tail": "FW3104",
+        "home_hub": "FTW",
+        "preapproval_cents": 35000,
+        "roadside_location": "I-35W S · Mile 56 · Fort Worth, TX"
+      },
+      {
+        "unit_number": "5590",
+        "year": 2024,
+        "make": "Volvo",
+        "model": "VNL 860",
+        "engine": "Volvo D13",
+        "brakes": "Bendix ADB22X",
+        "vin": "4V4NC9EH6RNHT5590",
+        "vin_tail": "HT5590",
+        "home_hub": "HOU",
+        "preapproval_cents": 0,
+        "roadside_location": "I-10 E · Mile 774 · Houston, TX"
       },
       {
         "unit_number": "6174",
@@ -19,26 +49,87 @@
         "make": "Volvo",
         "model": "VNL 760",
         "engine": "Volvo D13",
+        "brakes": "Bendix ADB22X",
+        "vin": "4V4NC9EH3MNVM6174",
         "vin_tail": "VM6174",
         "home_hub": "MEM",
-        "preapproval_cents": 12500
+        "preapproval_cents": 12500,
+        "roadside_location": "I-40 W · Mile 12 · Memphis, TN"
       }
     ],
-    "hub_ids": ["DAL", "MEM"],
+    "hub_ids": ["DAL", "FTW", "HOU", "MEM"],
     "catalog": [
-      { "sku": "OF-1842", "price_cents": 4295 },
-      { "sku": "BP-4707", "price_cents": 18450 },
-      { "sku": "AF-2250" },
-      { "sku": "HL-9080" },
-      { "sku": "SB-8200" },
-      { "sku": "BAT-31" },
-      { "sku": "FF-8490" },
-      { "sku": "AM-2250" }
+      {
+        "sku": "P582506",
+        "price_cents": 4295
+      },
+      {
+        "sku": "K297277",
+        "price_cents": 18450
+      },
+      {
+        "sku": "03-42776-010"
+      },
+      {
+        "sku": "A66-01405-002"
+      },
+      {
+        "sku": "K081059"
+      },
+      {
+        "sku": "1231MF"
+      },
+      {
+        "sku": "P582831"
+      },
+      {
+        "sku": "P628541"
+      },
+      {
+        "sku": "A4711800209"
+      },
+      {
+        "sku": "K182237"
+      },
+      {
+        "sku": "ABP-N60B-71080L"
+      },
+      {
+        "sku": "LF14000NN"
+      },
+      {
+        "sku": "23658092"
+      },
+      {
+        "sku": "PA32000"
+      },
+      {
+        "sku": "P621725"
+      },
+      {
+        "sku": "RS4642"
+      },
+      {
+        "sku": "20411815"
+      },
+      {
+        "sku": "CA5790"
+      },
+      {
+        "sku": "ABP-N60B-71340L"
+      },
+      {
+        "sku": "23680018"
+      },
+      {
+        "sku": "PF46081"
+      }
     ]
   },
   {
     "company_id": "pioneer",
     "name": "Pioneer Transport",
+    "manager": "Marcus Reed",
     "trucks": [
       {
         "unit_number": "7920",
@@ -46,9 +137,12 @@
         "make": "Freightliner",
         "model": "Cascadia",
         "engine": "Detroit DD13",
+        "brakes": "Bendix ADB22X",
+        "vin": "1FUJHHCK2RPPT7920",
         "vin_tail": "PT7920",
         "home_hub": "PHX",
-        "preapproval_cents": 40000
+        "preapproval_cents": 40000,
+        "roadside_location": "I-10 E · Mile 141 · Phoenix, AZ"
       },
       {
         "unit_number": "3305",
@@ -56,20 +150,58 @@
         "make": "Kenworth",
         "model": "T680",
         "engine": "PACCAR MX-13",
+        "brakes": "Meritor EX+",
+        "vin": "1XKYDP9X4NJKT3305",
         "vin_tail": "KT3305",
         "home_hub": "DAL",
-        "preapproval_cents": 25000
+        "preapproval_cents": 25000,
+        "roadside_location": "I-30 W · Mile 41 · Dallas, TX"
       }
     ],
     "hub_ids": ["PHX", "DAL"],
     "catalog": [
-      { "sku": "OF-1842" },
-      { "sku": "BP-4707" },
-      { "sku": "AF-2250", "price_cents": 6995 },
-      { "sku": "HL-9080", "price_cents": 22900 },
-      { "sku": "BAT-31" },
-      { "sku": "ALT-160" },
-      { "sku": "AM-2250", "price_cents": 4995 }
+      {
+        "sku": "P582506"
+      },
+      {
+        "sku": "K297277"
+      },
+      {
+        "sku": "03-42776-010",
+        "price_cents": 6995
+      },
+      {
+        "sku": "A66-01405-002",
+        "price_cents": 22900
+      },
+      {
+        "sku": "1231MF"
+      },
+      {
+        "sku": "8600203"
+      },
+      {
+        "sku": "P628541",
+        "price_cents": 4995
+      },
+      {
+        "sku": "A4711800209"
+      },
+      {
+        "sku": "K182237"
+      },
+      {
+        "sku": "ABP-N60B-71080L"
+      },
+      {
+        "sku": "PA32000"
+      },
+      {
+        "sku": "P621725"
+      },
+      {
+        "sku": "CA5790"
+      }
     ]
   }
 ]

@@ -20,10 +20,10 @@ test("only the selected company's prices, SKUs, hubs and policy are in its snaps
   const b = requiredRecord(selectDemo(data, { company_id: "pioneer" }));
   assert.equal(a.fleet.parts[0].price_cents, 4295);
   assert.equal(b.fleet.parts[0].price_cents, 4895);
-  assert.deepEqual(a.fleet.parts[0].stock, { DAL: 18, MEM: 5 });
+  assert.deepEqual(a.fleet.parts[0].stock, { DAL: 18, FTW: 4, HOU: 6, MEM: 5 });
   assert.deepEqual(b.fleet.parts[0].stock, { PHX: 8, DAL: 18 });
-  assert.doesNotMatch(JSON.stringify(a), /PT-SERVICE-02|ALT-160|Pioneer covers/);
-  assert.doesNotMatch(JSON.stringify(b), /SF-MAINT-01|FF-8490|Summit covers/);
+  assert.doesNotMatch(JSON.stringify(a), /PT-SERVICE-02|8600203|Pioneer covers/);
+  assert.doesNotMatch(JSON.stringify(b), /SF-MAINT-01|P582831|Summit covers/);
 });
 
 test("missing IDs use defaults, unknown or conflicting IDs fail closed", () => {

@@ -21,8 +21,8 @@ import {
 
 const { fleet, selection } = requiredRecord(selectDemo(data, {}));
 const pioneer = requiredRecord(selectDemo(data, { company_id: "pioneer" }));
-const oil = "OF-1842";
-const brakes = "BP-4707";
+const oil = "P582506";
+const brakes = "K297277";
 const id = "A0123DEF";
 const quote = (sku: string, orders: DemoOrder[] = []) =>
   requiredRecord(quotePart(fleet, selection, sku, orders));
@@ -35,13 +35,13 @@ const payment: DemoPayment = {
 };
 
 test("handle names, aliases, canonical or compact SKUs, unknown and ambiguous requests", () => {
-  const match = (q: string) => matchParts(fleet.parts, q).map((p) => p.sku);
+  const match = (q: string) => matchParts(fleet.parts, q, fleet.trucks[0]).map((p) => p.sku);
   for (const q of ["oil filter", "Is an OIL FILTER covered?", "of-1842", "OF1842", "lube filter"]) {
     assert.deepEqual(match(q), [oil]);
   }
-  assert.deepEqual(match("filter"), [oil, "AF-2250", "FF-8490", "AM-2250"]);
+  assert.deepEqual(match("filter"), [oil, "03-42776-010", "P582831", "P628541", "A4711800209"]);
   assert.deepEqual(match("oil filter or brakes"), [oil, brakes]);
-  assert.deepEqual(match("ALT-160"), []);
+  assert.deepEqual(match("8600203"), []);
   assert.deepEqual(match("of-18423"), []);
   assert.deepEqual(match("fuel pump"), []);
   assert.deepEqual(match("oil filter OF-9999"), []);
@@ -55,13 +55,13 @@ test("quotes use the selected catalog price and policy, never a different compan
   assert.equal(other.part.price_cents, 4895);
   assert.equal(quotePart(fleet, pioneer.selection, oil, []), null);
   assert.equal(quotePart({ ...fleet, policy: pioneer.fleet.policy }, selection, oil, []), null);
-  assert.equal(quotePart(fleet, selection, "ALT-160", []), null);
+  assert.equal(quotePart(fleet, selection, "8600203", []), null);
   assert.equal(quotePart(fleet, { ...selection, hub_id: "PHX" }, oil, []), null);
 });
 
 test("fitment needs the right make, model and year, including range boundaries", () => {
   const { part, truck } = quote(oil);
-  for (const year of [2020, 2025]) assert.ok(fitsTruck(part, { ...truck, year }));
+  for (const year of [2021, 2025]) assert.ok(fitsTruck(part, { ...truck, year }));
   for (const change of [{ year: 2019 }, { year: 2026 }, { make: "Volvo" }, { model: "Cascadia XL" }]) {
     assert.equal(fitsTruck(part, { ...truck, ...change }), false);
   }
@@ -70,9 +70,9 @@ test("fitment needs the right make, model and year, including range boundaries",
 test("caps deductibles and rounds percentage shares to cents, with no assumed cost for approval", () => {
   assert.equal(driverShare(995, { kind: "deductible", deductible_cents: 1500 }), 995);
   assert.equal(driverShare(6995, { kind: "percentage", fleet_percent: 75 }), 1749);
-  assert.equal(quote("SB-8200").due, 1288);
-  assert.equal(quote("HL-9080").due, 24995);
-  assert.equal(quote("AF-2250").due, null);
+  assert.equal(quote("K081059").due, 1288);
+  assert.equal(quote("A66-01405-002").due, 24995);
+  assert.equal(quote("03-42776-010").due, null);
 });
 
 test("block mismatches, missing rules, manager review and empty stock", () => {
@@ -81,15 +81,15 @@ test("block mismatches, missing rules, manager review and empty stock", () => {
   const blocked = [
     requiredRecord(quotePart(fleet, wrongTruck, oil, [])),
     requiredRecord(quotePart(missing, selection, oil, [])),
-    quote("AF-2250"),
-    quote("BAT-31"),
+    quote("03-42776-010"),
+    quote("1231MF"),
   ];
   for (const item of blocked) {
     assert.equal(item.canOrder, false);
     assert.throws(() => confirmOrder(fleet, selection, [], item, id), /no longer available/);
   }
   assert.equal(
-    requiredRecord(quotePart(fleet, { ...selection, hub_id: "MEM" }, "BAT-31", [])).canOrder,
+    requiredRecord(quotePart(fleet, { ...selection, hub_id: "MEM" }, "1231MF", [])).canOrder,
     true,
   );
 });
@@ -105,6 +105,11 @@ test("viewing a quote leaves inventory unchanged, confirmation creates a single 
       id,
       sku: oil,
       tag: "fleet-covered",
+      rush_cents: 0,
+      core_cents: 0,
+      created_at: placed[0].created_at,
+      updated_at: placed[0].created_at,
+      pickup_code: placed[0].pickup_code,
       driver_cents: 0,
       total_cents: 4295,
       currency: "USD",
@@ -171,27 +176,31 @@ test("session restore filters invalid, duplicate, stale and foreign orders", () 
 test("local label reading accepts only complete SKUs in this fleet, preserves alternatives and rejects fragments", () => {
   const matched = (text: string) => readPartLabel(text, fleet.parts).map((p) => p.sku);
   assert.deepEqual(matched("Item BP—47O7   Qty 1"), [brakes]);
-  assert.deepEqual(matched("bp4707 / BP-4707"), [brakes]);
+  assert.deepEqual(matched("bp4707 / K297277"), [brakes]);
   assert.deepEqual(matched("oil filter, OF-I842 and BP 4707"), [oil, brakes]);
-  assert.deepEqual(matched("XBPP-4707 BP-47077 BP-4707X ALT-160 BP-47"), []);
-  assert.equal(readPartLabel("ALT-160", pioneer.fleet.parts)[0]?.sku, "ALT-160");
+  assert.deepEqual(matched("XBPP-4707 K2972777 K297277X 8600203 BP-47"), []);
+  assert.deepEqual(matched("OEM A4711800209"), ["A4711800209"]);
+  assert.deepEqual(matched("Freightliner 0342776010"), ["03-42776-010"]);
+  assert.deepEqual(matched("K129276 K070796 A4721800509 A66-01407-002"), []);
+  assert.deepEqual(matched("A66-01405-002-X PRE-K297277 K297277-1"), []);
+  assert.equal(readPartLabel("8600203", pioneer.fleet.parts)[0]?.sku, "8600203");
 });
 
 test("saved items and simulated review requests stay scoped to the truck and fleet, with no stock holds", () => {
   const expected = requiredRecord(lineFor(quote(oil)));
   assert.equal(expected.action, "saved");
-  const review = requiredRecord(lineFor(quote("AF-2250")));
+  const review = requiredRecord(lineFor(quote("03-42776-010")));
   assert.equal(review.action, "approval");
   const alternate = requiredRecord(selectDemo(data, { unit_number: "6174", priority: "roadside" }));
   assert.equal(alternate.selection.hub_id, "MEM");
   const lookup = (sku: string) => requiredRecord(quotePart(fleet, alternate.selection, sku, []));
-  const verify = requiredRecord(lineFor(lookup("AF-2250")));
+  const verify = requiredRecord(lineFor(lookup("RS4642")));
   assert.equal(verify.action, "vin");
   assert.equal(verify.context.priority, "roadside");
   assert.equal(coverageLabel(lookup(brakes), fleet), "Manager approval");
-  assert.equal(pickupLabel(lookup("FF-8490")), "Priority · 15 min");
+  assert.equal(pickupLabel(lookup("PF46081")), "Courier 15 min");
   assert.equal(lineFor(lookup(oil)), null);
-  assert.equal(lineFor(quote("BAT-31")), null);
+  assert.equal(lineFor(quote("1231MF")), null);
   const records = [
     expected,
     review,

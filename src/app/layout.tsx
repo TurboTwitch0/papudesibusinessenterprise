@@ -6,7 +6,7 @@ import "./globals.css";
 export const metadata: Metadata = {
   title: "OrbitTrucks | Fleet parts assistant",
   description:
-    "Find parts that fit your truck, compare pickup stock, and see your fleet’s contribution before you confirm a demo order.",
+    "Compare heavy-duty parts, check fitment and fleet coverage, and practice pickup, courier and approval workflows in a local simulation.",
   applicationName: "OrbitTrucks",
   robots: { index: false, follow: false },
 };

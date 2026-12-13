@@ -27,7 +27,7 @@ export function lineFor(quote: DemoQuote): OrderLine | null {
   };
 }
 
-const storageKey = (id: string) => `orbittrucks:review:v1:${id}`;
+export const lineStorageKey = (id: string) => `orbittrucks:review:v2:${id}`;
 export function restoreLines(fleet: DemoFleet, raw: unknown): OrderLine[] {
   if (!Array.isArray(raw)) return [];
   const accepted = new Map<string, OrderLine>();
@@ -43,16 +43,17 @@ export function restoreLines(fleet: DemoFleet, raw: unknown): OrderLine[] {
 }
 export function readLines(fleet: DemoFleet) {
   try {
-    return restoreLines(fleet, JSON.parse(sessionStorage.getItem(storageKey(fleet.company_id)) ?? "[]"));
+    return restoreLines(fleet, JSON.parse(localStorage.getItem(lineStorageKey(fleet.company_id)) ?? "[]"));
   } catch {
     return [];
   }
 }
 export function saveLines(id: string, lines: OrderLine[]) {
   try {
-    sessionStorage.setItem(storageKey(id), JSON.stringify(lines));
+    localStorage.setItem(lineStorageKey(id), JSON.stringify(lines));
+    return true;
   } catch {
-    /* The current page still keeps its list in memory. */
+    return false;
   }
 }
 
@@ -60,12 +61,12 @@ export function city(hub: Hub) {
   return hub.name.split(",")[0];
 }
 export function fitLabel(q: DemoQuote) {
-  return q.fits ? "Exact Fit" : q.fit === "verify" ? "Verify VIN" : "Doesn’t fit";
+  return q.fits ? "Exact Fit" : q.fit === "verify" ? "Verify VIN" : "Not compatible";
 }
 export const dollars = (amount: number) => money(amount).replace(/\.00$/, "");
 export function coverageLabel(q: DemoQuote, fleet: DemoFleet) {
   if (q.fit === "verify") return "VIN check required";
-  if (!q.fits) return "Outside fitment range";
+  if (!q.fits) return "Different fit required";
   if (q.approval) return "Manager approval";
   if (q.due === 0) return `Covered by ${fleet.name}`;
   if (!q.rule || q.due === null) return "Review coverage";
@@ -85,5 +86,5 @@ export function pickupLabel(q: DemoQuote) {
   if (q.fit === "incompatible") return "Unavailable";
   if (!q.stock.available) return "Out of stock";
   if (!q.fits || q.approval) return "After review";
-  return q.priority ? `Priority · ${q.hub.express_minutes} min` : "Pickup today";
+  return q.priority ? `Courier ${q.hub.express_minutes} min` : "Pickup today";
 }

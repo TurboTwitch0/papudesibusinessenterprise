@@ -18,6 +18,7 @@ import {
 import { useEffect, useRef, useState } from "react";
 import type { AssistantAnswer } from "@/agent/contracts";
 import type { DemoFleet, Part, Selection } from "@/mock/schema";
+import { popularParts } from "@/mock/catalog";
 import { requiredRecord, truckDetails } from "@/mock/selection";
 import { type DemoOrder, type DemoQuote, money, quotePart } from "@/mock/simulation";
 import {
@@ -31,7 +32,7 @@ import {
 } from "@/mock/worklist";
 import { PartPhoto } from "./Visuals";
 
-function FitBadge({ quote: q }: { quote: DemoQuote }) {
+export function FitBadge({ quote: q }: { quote: DemoQuote }) {
   return (
     <span className={`fit-tag ${q.fit}`}>
       {q.fits ? <CircleCheck size={13} /> : <CircleAlert size={13} />}
@@ -54,13 +55,13 @@ function PartCard({
   q,
   fleet,
   onAsk,
-  onPrefill,
+  onQuick,
   busy,
 }: {
   q: DemoQuote;
   fleet: DemoFleet;
   onAsk: (q: string) => void;
-  onPrefill: (part: Part) => void;
+  onQuick: (part: Part, details?: boolean) => void;
   busy: boolean;
 }) {
   const { part, stock, hub } = q;
@@ -71,13 +72,15 @@ function PartCard({
       : q.fit === "incompatible"
         ? "Unavailable"
         : pickupLabel(q);
-  const choose = () => onAsk(part.sku);
+  const choose = () => onQuick(part, true);
   const quickLabel = !q.fits ? "Check fit" : !stock.available ? "Find stock" : "Quick Order";
   return (
     <article className="part-card" aria-label={part.name}>
       <button
         type="button"
         className="part-lookup"
+        aria-haspopup="dialog"
+        title={`View ${part.brand} details, warranty and sourcing options`}
         aria-describedby={`part-details-${part.sku}`}
         onClick={choose}
         disabled={busy}
@@ -86,7 +89,13 @@ function PartCard({
           <strong>{part.name}</strong>
           <b>{money(part.price_cents)}</b>
         </span>
-        <span className="sku">{part.sku}</span>
+        <span className="part-meta">
+          <span>{part.brand}</span>
+          <span className="sku">
+            {part.sku === part.oem ? "OEM " : ""}
+            {part.sku}
+          </span>
+        </span>
         <span className="part-media">
           <FitBadge quote={q} />
           <PartPhoto part={part} />
@@ -108,7 +117,8 @@ function PartCard({
           type="button"
           className="quick-button"
           aria-label={`${quickLabel} · ${part.name}`}
-          onClick={() => onAsk(`Quick order ${part.sku}`)}
+          aria-haspopup="dialog"
+          onClick={() => onQuick(part)}
           disabled={busy}
         >
           {q.fits && stock.available > 0 ? <ShoppingCart size={15} /> : <ArrowUpRight size={15} />}
@@ -120,7 +130,7 @@ function PartCard({
           aria-label={`Ask Assistant · ${part.name}`}
           title={`Ask Assistant about ${part.name}`}
           disabled={busy}
-          onClick={() => onPrefill(part)}
+          onClick={() => onAsk(`Will ${part.sku} fit unit #${q.unit_number}, and what will I pay?`)}
         >
           <MessageCircle size={15} />
           <span>Ask Assistant</span>
@@ -135,7 +145,7 @@ export function PopularParts({
   selection,
   orders,
   onAsk,
-  onPrefill,
+  onQuick,
   onBrowse,
   busy,
 }: {
@@ -143,7 +153,7 @@ export function PopularParts({
   selection: Selection;
   orders: DemoOrder[];
   onAsk: (text: string) => void;
-  onPrefill: (part: Part) => void;
+  onQuick: (part: Part, details?: boolean) => void;
   onBrowse: () => void;
   busy: boolean;
 }) {
@@ -188,13 +198,13 @@ export function PopularParts({
         </button>
       </div>
       <div className="popular-parts" ref={track}>
-        {fleet.parts.slice(0, 4).map((part) => (
+        {popularParts(fleet.parts, truckDetails(fleet, selection).truck).map((part) => (
           <PartCard
             key={part.sku}
             q={requiredRecord(quotePart(fleet, selection, part.sku, orders))}
             fleet={fleet}
             onAsk={onAsk}
-            onPrefill={onPrefill}
+            onQuick={onQuick}
             busy={busy}
           />
         ))}
@@ -298,7 +308,7 @@ export function ListingChoices({
   return (
     <div className="listing-results">
       <h3>{comparison ? "OEM vs. aftermarket" : "Matching parts"}</h3>
-      <p>{answer.message}</p>
+
       <div className="listing-grid">
         {listings.map((q) => {
           const line = lineFor(q);
@@ -315,7 +325,9 @@ export function ListingChoices({
                   <PartPhoto part={q.part} />
                   <span>
                     <strong>{comparison ? q.part.sourcing : q.part.name}</strong>
-                    <small className="sku">{q.part.sku}</small>
+                    <small className="sku">
+                      {q.part.brand} · {q.part.sku}
+                    </small>
                   </span>
                   <b>{money(q.part.price_cents)}</b>
                 </span>
@@ -329,7 +341,7 @@ export function ListingChoices({
                 </span>
                 <span className="result-term">
                   <Clock3 size={15} />
-                  {city(q.hub)} · {pickupLabel(q)}
+                  {city(q.hub)} · Bin {q.bin} · {pickupLabel(q)}
                 </span>
                 <span className="result-cost">
                   {q.due === null
@@ -361,7 +373,7 @@ export function ListingChoices({
       {difference > 0 && (
         <p className="comparison-note">
           <Check size={16} />
-          The aftermarket filter costs {money(difference)} less before coverage.
+          The aftermarket option costs {money(difference)} less before coverage.
         </p>
       )}
     </div>

@@ -2,6 +2,7 @@ import "server-only";
 import type { DemoFleet, Selection } from "../mock/schema";
 import { restoreOrders } from "../mock/session";
 import {
+  canSubmit,
   cancelDraft,
   check_part_catalog,
   confirmOrder,
@@ -11,6 +12,7 @@ import {
 } from "../mock/simulation";
 import type { AssistantAnswer, ChatResponse, OrderResult, RequestData } from "./contracts";
 import { type Intent, identify } from "./intent";
+import { compareParts, explainQuote, fleetAnswer } from "./expert";
 import { check_company_policy } from "./policy";
 import type { ProviderConfig } from "./provider";
 import { type DemoSession, makeID } from "./session";
@@ -42,14 +44,14 @@ async function validateLedger(fleet: DemoFleet, saved: DemoOrder[], session: Dem
     !(await Promise.all(orders.map((o) => session.verifyOrder(o)))).every(Boolean)
   ) {
     throw new DemoError(
-      "This tab’s demo history has expired or changed. Reset this fleet from your profile to start again.",
+      "This browser’s saved orders can’t be verified. Open your profile to archive the old history and start a new session.",
     );
   }
   return orders;
 }
 
 export function create_payment_link(order: DemoOrder) {
-  if (order.status !== "pending" || order.driver_cents <= 0)
+  if (order.status !== "pending" || order.driver_cents === null || order.driver_cents <= 0)
     throw new DemoError("This order does not need a payment.");
   const { company_id, unit_number, hub_id, priority } = order;
   const search = new URLSearchParams({ company_id, unit_number, hub_id });
@@ -89,7 +91,7 @@ function listParts(
         case "fleet":
           return q.due === 0;
         case "covered":
-          return q.due !== null && q.due < q.part.price_cents;
+          return q.due !== null && q.due < q.total;
         case "stock":
           return q.stock.available > 0;
         case "approval":
@@ -115,7 +117,9 @@ function listParts(
     all: "These parts fit the selected truck.",
     fleet: "Your fleet covers these parts in full for the standard service shown.",
     covered: "Your fleet pays some or all of the cost of these parts. Choose one for the coverage terms.",
-    stock: `These parts fit and are in stock at ${listings[0]?.hub.name}. ${context.priority ? "Priority pickup is listed first." : "Select a part for coverage details."}`,
+    stock: listings.length
+      ? `${listings.length} parts fit unit #${context.unit_number} and are available at ${listings[0].hub.address} in ${listings[0].hub.name}. ${context.priority ? "Courier-ready parts are listed first." : `Allow ${listings[0].hub.pickup_minutes} min for pickup after release.`}`
+      : "",
     approval: "These parts require fleet manager review.",
     deductible: "Your policy applies a driver deductible to these parts.",
     uncovered: "Your policy excludes these parts. The driver pays the full price.",
@@ -143,6 +147,7 @@ async function answer(
 ): Promise<AssistantAnswer> {
   const { context, message, previous_sku } = input;
   const intent = await identify(message, fleet, context, provider, previous_sku);
+  if (intent.kind === "fleet") return fleetAnswer(fleet, context, orders, intent.topic, message);
   if (intent.kind === "choices")
     return {
       kind: "answer",
@@ -160,7 +165,7 @@ async function answer(
         provider: "local",
         options: intent.skus,
         message:
-          "This fleet doesn’t list both types of air filter. Choose an available part to check fit and price.",
+          "I can’t verify both sourcing options for this unit. Choose a listed part to check fit and price.",
         tools: ["check_part_catalog"],
       };
     }
@@ -170,7 +175,7 @@ async function answer(
       options: intent.skus,
       listings,
       comparison: true,
-      message: `Air filters for unit #${context.unit_number} at ${listings[0].hub.name}. Choose a filter to check its policy and review the quote.`,
+      message: compareParts(listings),
       tools: catalogSteps,
     };
   }
@@ -178,18 +183,27 @@ async function answer(
   let id = makeID();
   while (orders.some((o) => o.id === id)) id = makeID();
   // A different hub needs its own quote. Do not offer checkout against the wrong pickup.
-  if (intent.otherHub) quote.canOrder = false;
-  const proof = quote.canOrder && citation ? await session.issue(quote, citation, id, now) : undefined;
+  if (intent.otherHub) {
+    quote.canOrder = false;
+    quote.canReview = false;
+  }
+  const narrative = explainQuote(quote, fleet, message);
+  const proof =
+    (quote.canOrder || quote.canReview) && citation
+      ? await session.issue(quote, citation, id, now)
+      : undefined;
   return {
     kind: "answer",
     provider: "local",
     options: [],
     message: intent.otherHub
       ? `Your pickup is still ${quote.hub.name}. A switch to ${intent.otherHub} needs a new quote.`
-      : "",
+      : narrative.message,
+    references: narrative.references,
     quote,
     citation,
-    proof,
+    proof: quote.canOrder ? proof : undefined,
+    reviewProof: quote.canReview ? proof : undefined,
     showLocations: intent.locations,
     requiresHubChange: !!intent.otherHub,
     showPolicy: intent.policy,
@@ -205,10 +219,16 @@ export async function submit_order(
   now: number,
 ) {
   const { context, quote: proof } = input;
+  const mode = input.mode ?? "order";
+  if (!context.priority && input.destination)
+    throw new DemoError("Only roadside orders accept a delivery location.", 400);
   const existing = orders.find((o) => o.id === proof.id);
   if (existing) {
     if (
       existing.sku !== proof.sku ||
+      (existing.tag === "approval" || existing.tag === "exception" ? existing.tag : "order") !== mode ||
+      existing.po !== input.po ||
+      (input.destination && existing.destination !== input.destination) ||
       existing.priority !== context.priority ||
       existing.hub_id !== context.hub_id ||
       existing.unit_number !== context.unit_number
@@ -221,16 +241,45 @@ export async function submit_order(
   const { quote, citation } = offer(fleet, context, proof.sku, orders);
   if (
     !input.accepted ||
-    !quote.canOrder ||
+    !canSubmit(quote, mode) ||
     !citation ||
     proof.expires_at <= now ||
     !(await session.verifyQuote(quote, citation, proof))
   ) {
     throw new DemoError("This quote changed or expired. Ask for the part again before confirming.");
   }
-  const next = confirmOrder(fleet, context, orders, quote, proof.id);
+  if (
+    context.priority &&
+    quote.truck.home_hub !== context.hub_id &&
+    (!input.destination || input.destination === quote.truck.roadside_location)
+  ) {
+    throw new DemoError("Enter a location near the selected dispatch hub.", 400);
+  }
+  if (
+    mode !== "order" &&
+    orders.some(
+      (o) =>
+        o.status === "review" &&
+        o.unit_number === context.unit_number &&
+        o.sku === proof.sku &&
+        o.hub_id === context.hub_id,
+    )
+  )
+    throw new DemoError("A request for this part is already pending. See My orders.");
+  const next = confirmOrder(
+    fleet,
+    context,
+    orders,
+    quote,
+    proof.id,
+    { mode, po: input.po, destination: input.destination },
+    now,
+  );
   next[next.length - 1] = await session.seal(next[next.length - 1]);
-  return describeOrder(next, proof.id, [...catalogSteps, "submit_order"]);
+  return describeOrder(next, proof.id, [
+    ...catalogSteps,
+    mode === "order" ? "submit_order" : "submit_review",
+  ]);
 }
 
 export async function orchestrate(
@@ -264,11 +313,12 @@ export async function orchestrate(
       throw new DemoError("The simulated payment does not match an active draft.");
     if (draft.status === "confirmed") return describeOrder(orders, id, ["existing_order"]);
   }
-  if (draft.status !== "pending") throw new DemoError("This draft is no longer pending.");
+  if (draft.status !== "pending" && !(input.action === "cancel" && draft.status === "review"))
+    throw new DemoError("This draft is no longer pending.");
   const next =
     input.action === "cancel"
-      ? cancelDraft(orders, fleet.company_id, id)
-      : finishPayment(orders, input.event);
+      ? cancelDraft(orders, fleet.company_id, id, now)
+      : finishPayment(orders, input.event, now);
   const index = next.findIndex((o) => o.id === id);
   if (index < 0 || next[index].status === "pending")
     throw new DemoError("This draft did not change. Check the amount and try again.");

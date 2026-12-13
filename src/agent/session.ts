@@ -49,6 +49,13 @@ export async function sessionFor(req: Request, secret = "") {
         o.driver_cents,
         o.status,
         o.tag,
+        o.created_at,
+        o.updated_at,
+        o.po,
+        o.destination,
+        o.pickup_code,
+        o.rush_cents,
+        o.core_cents,
       ]),
     );
   const quoteData = (q: DemoQuote, citation: Source, id: string, expires: number) =>
@@ -71,6 +78,18 @@ export async function sessionFor(req: Request, secret = "") {
         q.part.sku,
         q.part.price_cents,
         q.due,
+        q.total,
+        q.core,
+        q.rush,
+        q.approval,
+        q.canReview,
+        q.truck.vin,
+        q.truck.brakes,
+        q.truck.home_hub,
+        q.priority ? q.truck.roadside_location : undefined,
+        q.hub.address,
+        q.hub.pickup_minutes,
+        q.bin,
         q.stock.available,
         q.fits,
         q.canOrder,
@@ -84,7 +103,7 @@ export async function sessionFor(req: Request, secret = "") {
   return {
     cookie: existing
       ? null
-      : `ot_demo=${nonce}; Path=/api/chat; HttpOnly; SameSite=Strict${secure ? "; Secure" : ""}`,
+      : `ot_demo=${nonce}; Path=/api/chat; Max-Age=31536000; HttpOnly; SameSite=Strict${secure ? "; Secure" : ""}`,
     async seal(o: DemoOrder) {
       return { ...o, seal: await sign(orderData(o)) };
     },

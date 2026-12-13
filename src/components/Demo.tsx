@@ -1,28 +1,47 @@
 "use client";
-
 import {
   ChevronDown,
-  FlaskConical,
+  Clock3,
+  MapPin,
   MessageSquareText,
   Moon,
   Package,
   ShieldCheck,
   Sun,
+  Truck,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import type { DemoFleet, FleetOption, Selection } from "@/mock/schema";
-import { loadSession, storeSession } from "@/mock/session";
-import type { DemoOrder } from "@/mock/simulation";
-import { lineKey, type OrderLine, readLines, saveLines } from "@/mock/worklist";
+import type { DemoFleet, FleetOption, Selection, Part } from "@/mock/schema";
+import { requiredRecord, truckDetails } from "@/mock/selection";
+import { type DemoOrder, type OrderDetails, quotePart } from "@/mock/simulation";
+import { city, type OrderLine } from "@/mock/worklist";
 import { Assistant } from "./Assistant";
 import { askAssistant, type Turn, updateOrder } from "./api";
 import { Catalog, DemoSettings, Dialog, MockCheckout, TruckForm } from "./Dialogs";
-import { OrderHistory } from "./Orders";
+import { OrderDrawer } from "./OrderDrawer";
+import { OrderDocument, OrderHistory } from "./Orders";
+import { useLedger } from "./useLedger";
 import { TruckBanner, Wordmark } from "./Visuals";
 
 type DemoProps = { fleet: DemoFleet; selection: Selection; directory: FleetOption[] };
-type Overlay = "settings" | "truck" | "catalog" | { checkoutId: string } | null;
-
+type Quick = { kind: "quick"; sku: string; turn?: Turn; expanded: boolean };
+type Overlay =
+  | "settings"
+  | "truck"
+  | "catalog"
+  | "hub"
+  | Quick
+  | { kind: "payment" | "document"; id: string; archived?: boolean }
+  | null;
+function contextOf({ company_id, unit_number, hub_id, priority }: Selection): Selection {
+  return { company_id, unit_number, hub_id, ...(priority ? { priority } : {}) };
+}
+function priorityFor(current: Selection) {
+  const next = { ...current };
+  if (next.priority) delete next.priority;
+  else next.priority = "roadside";
+  return next;
+}
 function ThemeButton() {
   const [night, setNight] = useState(false);
 
@@ -67,40 +86,51 @@ export function Demo({ directory, fleet, selection: initialSelection }: DemoProp
   const [selection, setSelection] = useState(initialSelection);
   const [view, setView] = useState<"chat" | "orders">("chat");
   const [overlay, setOverlay] = useState<Overlay>(null);
-  // Render identical stock on the server and the first browser pass. Restore this tab before writing.
-  const [orders, setOrders] = useState<DemoOrder[]>([]);
-  const [lines, setLines] = useState<OrderLine[]>([]);
-  const approvals = lines.filter((item) => item.action !== "saved").length;
-  const count = lines.length + orders.filter((order) => order.status !== "cancelled").length;
-  const [restored, setRestored] = useState(false);
+  const ledger = useLedger(fleet);
+  const { orders, lines, archived, restored } = ledger;
+  const { hub } = truckDetails(fleet, selection);
+  const approvals =
+    lines.filter((l) => l.action !== "saved").length + orders.filter((o) => o.status === "review").length;
+  const count = lines.length + orders.filter((o) => o.status !== "cancelled").length;
   const [turns, setTurns] = useState<Turn[]>([]);
   const [error, setError] = useState("");
   const [status, setStatus] = useState("");
   const busy = useRef(false);
   const generation = useRef(0);
-  const payment =
-    overlay && typeof overlay === "object"
-      ? orders.find((o) => o.id === overlay.checkoutId && o.status === "pending")
+  const object = overlay && typeof overlay === "object" ? overlay : null;
+  const quick = object?.kind === "quick" ? object : null;
+  const current =
+    object && object.kind !== "quick"
+      ? (object.archived ? archived : orders).find((o) => o.id === object.id)
       : null;
+  const payment = object?.kind === "payment" && current?.status === "pending" ? current : null;
+  const doc = current && object?.kind === "document" ? current : null;
+  const opened = useRef(false);
 
   useEffect(() => {
-    const saved = loadSession(fleet);
-    setOrders(saved);
-    setLines(readLines(fleet));
-    const linked = window.location.hash.match(/^#checkout-([0-9A-F]{8})$/)?.[1];
-    if (linked && saved.some((o) => o.id === linked && o.status === "pending")) {
+    if (!restored || opened.current) return;
+    opened.current = true;
+    const id = window.location.hash.match(/^#checkout-([0-9A-F]{8})$/)?.[1];
+    if (id && orders.some((o) => o.id === id && o.status === "pending")) {
       setView("orders");
-      setOverlay({ checkoutId: linked });
+      setOverlay({ kind: "payment", id });
     }
-    setRestored(true);
-  }, [fleet]);
+  }, [restored, orders]);
 
+  const close = () => {
+    if (window.location.hash.startsWith("#checkout-")) {
+      window.history.replaceState(null, "", window.location.pathname + window.location.search);
+    }
+    setOverlay(null);
+    setError("");
+  };
   useEffect(() => {
-    if (restored) storeSession(fleet.company_id, orders);
-  }, [restored, fleet.company_id, orders]);
-  useEffect(() => {
-    if (restored) saveLines(fleet.company_id, lines);
-  }, [restored, fleet.company_id, lines]);
+    if (object?.kind === "payment" && !payment && !status) {
+      if (window.location.hash.startsWith("#checkout-"))
+        window.history.replaceState(null, "", window.location.pathname + window.location.search);
+      setOverlay(current ? { kind: "document", id: current.id } : null);
+    } else if (object?.kind === "document" && !doc && !status) setOverlay(null);
+  }, [object?.kind, payment, doc, status, current]);
 
   async function run(label: string, operation: () => Promise<void>) {
     if (busy.current || !restored) return;
@@ -117,32 +147,32 @@ export function Demo({ directory, fleet, selection: initialSelection }: DemoProp
     }
   }
 
-  function ask(input: string) {
+  function ask(input: string, photo?: string) {
+    if (busy.current) return;
     const version = generation.current;
-    setOverlay(null);
+    close();
+    setView("chat");
     void run("Checking your fleet’s catalog and policy…", async () => {
-      const next = await askAssistant(input, selection, orders, turns.at(-1)?.answer.quote?.part.sku);
-      if (version === generation.current) setTurns((prev) => [...prev, next]);
+      const previous = turns.findLast((turn) => !!turn.answer.quote)?.answer.quote?.part.sku;
+      const next = await askAssistant(input, selection, orders, previous);
+      if (version === generation.current) setTurns((prev) => [...prev, photo ? { ...next, photo } : next]);
     });
   }
-
   function clearChat() {
     generation.current++;
     setTurns([]);
     setError("");
   }
-
   function applyContext(next: Selection) {
     window.history.replaceState(null, "", `/?${new URLSearchParams(next)}`);
     setSelection(next);
     setOverlay(null);
     clearChat();
   }
-
   function loadQuestion(next: Selection, question: string, previousSku?: string) {
     if (next.company_id !== fleet.company_id || !fleet.hubs.some((h) => h.hub_id === next.hub_id)) return;
     const version = generation.current;
-    void run("Checking pickup inventory…", async () => {
+    void run("Checking hub inventory…", async () => {
       const turn = await askAssistant(question, next, orders, previousSku);
       if (version !== generation.current) return;
       applyContext(next);
@@ -150,104 +180,113 @@ export function Demo({ directory, fleet, selection: initialSelection }: DemoProp
       setTurns([turn]);
     });
   }
-  function switchHub(hubId: string, sku: string) {
-    loadQuestion({ ...selection, hub_id: hubId }, sku);
-  }
-
   function togglePriority() {
     if (busy.current) return;
-    const next = { ...selection };
-    if (next.priority) delete next.priority;
-    else next.priority = "roadside";
+    const next = priorityFor(selection);
     const last = turns.at(-1);
     const sku = last?.answer.quote?.part.sku;
-    // Re-run the original question, including any hub constraints, under the new priority.
-    if (view === "chat" && last && (sku || last.answer.listings) && !orders.some((o) => o.id === last.id)) {
+    if (
+      view === "chat" &&
+      last &&
+      (sku || last.answer.listings || last.answer.topic === "roadside") &&
+      !orders.some((o) => o.id === last.id)
+    )
       loadQuestion(next, last.input, sku);
-    } else applyContext(next);
+    else applyContext(next);
   }
-
-  function removeLine(context: Selection, sku: string) {
-    setLines((prev) => prev.filter((item) => lineKey(item.context, item.sku) !== lineKey(context, sku)));
-  }
-  function addLine(line: OrderLine) {
+  function quickOrder(part: Part, expanded = false, next = selection, turn?: Turn) {
     if (busy.current) return;
-    setLines((prev) => [
-      line,
-      ...prev.filter((item) => lineKey(item.context, item.sku) !== lineKey(line.context, line.sku)),
-    ]);
+    if (next !== selection) applyContext(next);
+    const sheet: Quick = { kind: "quick", sku: part.sku, expanded, turn };
+    setOverlay(sheet);
+    setError("");
+    if (turn) return;
+    void run("Checking fit, price and stock…", async () => {
+      const fresh = await askAssistant(part.sku, next, orders);
+      if (fresh.answer.quote?.part.sku !== part.sku)
+        throw new Error("Unable to verify this part. Check the truck and SKU.");
+      setOverlay((active) => (active === sheet ? { ...sheet, turn: fresh } : active));
+    });
   }
-
-  function confirm(turn: Turn) {
-    const proof = turn.answer.proof;
-    if (turn !== turns.at(-1) || !proof || !turn.answer.quote?.canOrder) return;
-    void run("Rechecking your quote…", async () => {
-      const result = await updateOrder({
-        action: "confirm",
-        accepted: true,
-        context: selection,
-        orders,
-        quote: proof,
-      });
-      setOrders(result.orders);
-      removeLine(selection, result.order.sku);
+  function savedLine(line: OrderLine) {
+    const part = requiredRecord(fleet.parts.find((p) => p.sku === line.sku));
+    if (line.action === "vin") loadQuestion(line.context, part.sku);
+    else quickOrder(part, false, line.context);
+  }
+  function showOrders() {
+    close();
+    setView("orders");
+    window.scrollTo(0, 0);
+  }
+  function documentFor(order: DemoOrder, archived = false) {
+    close();
+    setOverlay({ kind: "document", id: order.id, archived });
+  }
+  function confirm(turn: Turn, details: OrderDetails) {
+    const proof = details.mode === "order" ? turn.answer.proof : turn.answer.reviewProof;
+    if (!proof || quick?.turn !== turn || !turn.answer.quote) return;
+    void run(details.mode === "order" ? "Rechecking your quote…" : "Submitting the request…", async () => {
+      const result = await ledger.change((current) =>
+        updateOrder({
+          action: "confirm",
+          accepted: true,
+          context: selection,
+          orders: current,
+          quote: proof,
+          ...details,
+        }),
+      );
       if (result.paymentLink && result.order.status === "pending") {
         window.history.replaceState(null, "", result.paymentLink.url);
-        setOverlay({ checkoutId: result.order.id });
-      }
+        setOverlay({ kind: "payment", id: result.order.id });
+      } else documentFor(result.order);
     });
   }
-
-  function close() {
-    if (window.location.hash.startsWith("#checkout-")) {
-      window.history.replaceState(null, "", window.location.pathname + window.location.search);
-    }
-    setOverlay(null);
-  }
-
-  function settle(paid: boolean) {
-    if (!payment) return;
-    void run(paid ? "Completing the simulation…" : "Releasing the hold…", async () => {
-      const result = await updateOrder(
-        paid
-          ? {
-              action: "mock_payment",
-              context: selection,
-              orders,
-              event: {
-                type: "payment.completed",
-                order_id: payment.id,
-                amount_cents: payment.driver_cents,
-                currency: payment.currency,
-                company_id: fleet.company_id,
-              },
-            }
-          : { action: "cancel", context: selection, orders, order_id: payment.id },
+  function settle(order: DemoOrder, paid: boolean) {
+    const amount = order.driver_cents;
+    if (paid && amount === null) return;
+    void run(paid ? "Completing the simulation…" : "Updating the order…", async () => {
+      const context = contextOf(order);
+      const result = await ledger.change((current) =>
+        updateOrder(
+          paid && amount !== null
+            ? {
+                action: "mock_payment",
+                context,
+                orders: current,
+                event: {
+                  type: "payment.completed",
+                  order_id: order.id,
+                  amount_cents: amount,
+                  currency: order.currency,
+                  company_id: fleet.company_id,
+                },
+              }
+            : { action: "cancel", context, orders: current, order_id: order.id },
+        ),
       );
-      setOrders(result.orders);
-      close();
-      const last = turns.at(-1);
-      const sku = last?.answer.quote?.part.sku;
-      if (last && sku === payment.sku && !result.orders.some((o) => o.id === last.id)) {
-        const refreshed = await askAssistant(sku, selection, result.orders);
-        setTurns((previous) =>
-          previous.at(-1) === last
-            ? [...previous.slice(0, -1), { ...refreshed, input: last.input }]
-            : previous,
-        );
-      }
+      documentFor(result.order);
     });
   }
-
   function checkout(order: DemoOrder) {
-    if (busy.current) return;
+    if (busy.current || order.status !== "pending") return;
     setError("");
     window.history.replaceState(null, "", `#checkout-${order.id}`);
-    setOverlay({ checkoutId: order.id });
+    setOverlay({ kind: "payment", id: order.id });
   }
   const edit = () => {
     if (!busy.current) setOverlay("truck");
   };
+  function reset(keep: boolean) {
+    void run("Updating your local session…", async () => {
+      await ledger.clear(keep);
+      clearChat();
+      setView(keep ? "orders" : "chat");
+      close();
+    });
+  }
+  const q = quick && requiredRecord(quotePart(fleet, selection, quick.sku, orders));
+  const syncLabel = !restored ? "Syncing" : ledger.volatile ? "Local" : "Live";
   return (
     <>
       {!restored && (
@@ -281,7 +320,7 @@ export function Demo({ directory, fleet, selection: initialSelection }: DemoProp
               aria-current={view === "orders" ? "page" : undefined}
               aria-describedby="order-count"
               title={`${count} active items · ${approvals} awaiting review`}
-              onClick={() => setView("orders")}
+              onClick={showOrders}
             >
               <Package size={20} />
               <span>My orders</span>
@@ -296,28 +335,43 @@ export function Demo({ directory, fleet, selection: initialSelection }: DemoProp
           <ThemeButton />
           <button
             type="button"
+            className="mode hub-live"
+            data-live={syncLabel === "Live"}
+            aria-haspopup="dialog"
+            title="View hub details and local inventory sync"
+            disabled={!!status}
+            onClick={() => setOverlay("hub")}
+          >
+            <span className="live-dot" />
+            {city(hub)} Hub · {syncLabel}
+          </button>
+          <button
+            type="button"
             className="profile"
             aria-haspopup="dialog"
+            aria-expanded={overlay === "settings"}
             disabled={!!status}
             onClick={() => setOverlay("settings")}
           >
-            <span className="mode">
-              <FlaskConical size={15} /> Demo
-            </span>
             <span className="avatar">JD</span>
             <span className="sr-only">Open settings for Jordan Davis</span>
             <ChevronDown size={16} strokeWidth={2.25} />
           </button>
         </div>
       </header>
-
       <main className="shell" inert={!restored} aria-busy={!restored}>
+        {ledger.volatile && (
+          <p role="status" className="blocked">
+            Browser storage is unavailable. Changes will last only until this page is closed or refreshed.
+          </p>
+        )}
         {(view === "orders" || turns.length === 0) && (
           <TruckBanner
             fleet={fleet}
             selection={selection}
             busy={!!status}
             onEdit={edit}
+            onHub={() => setOverlay("hub")}
             onPriority={togglePriority}
           />
         )}
@@ -330,58 +384,95 @@ export function Demo({ directory, fleet, selection: initialSelection }: DemoProp
             orders={orders}
             lines={lines}
             onPriority={togglePriority}
-            onAdd={addLine}
-            onOrders={() => setView("orders")}
+            onAdd={ledger.addLine}
+            onOrders={showOrders}
             onAsk={ask}
             onBrowse={() => {
               if (!busy.current) setOverlay("catalog");
             }}
             onEdit={edit}
-            onSwitchHub={switchHub}
-            onConfirm={confirm}
+            onSwitchHub={(id, sku) => loadQuestion({ ...selection, hub_id: id }, sku)}
+            onReview={(turn) => {
+              if (turn.answer.quote) quickOrder(turn.answer.quote.part, false, selection, turn);
+            }}
+            onQuick={quickOrder}
+            onDocument={documentFor}
             onCheckout={checkout}
             onClear={clearChat}
-            status={status}
-            error={payment ? "" : error}
+            status={overlay ? "" : status}
+            error={overlay ? "" : error}
           />
         ) : (
           <OrderHistory
             fleet={fleet}
             orders={orders}
+            archived={archived}
             lines={lines}
-            onRemove={(item) => removeLine(item.context, item.sku)}
-            onReview={(item) => loadQuestion(item.context, item.sku)}
-            status={status}
+            onRemove={(item) => ledger.removeLine(item.context, item.sku)}
+            onReview={savedLine}
+            status={overlay ? "" : status}
             onCheckout={checkout}
+            onDocument={documentFor}
             onFind={() => {
               clearChat();
               setView("chat");
             }}
           />
         )}
-        {view === "orders" && !payment && error && (
+        {view === "orders" && !overlay && error && (
           <p className="blocked" role="alert">
             {error}
           </p>
         )}
         <footer>
-          <ShieldCheck size={15} /> Demo only. No real orders or payments.
+          <ShieldCheck size={15} />
+          Fleet simulation · Local stock only. No real orders, charges or dispatch.
         </footer>
       </main>
 
       {overlay === "settings" && (
-        <Dialog title="OrbitTrucks demo" onClose={close}>
+        <Dialog title="Driver profile" onClose={close} variant="profile-menu" locked={!!status}>
+          {error && (
+            <p className="blocked" role="alert">
+              {error}
+            </p>
+          )}
           <DemoSettings
             fleet={fleet}
             onEdit={edit}
-            onReset={() => {
-              clearChat();
-              setOrders([]);
-              setLines([]);
-              setView("chat");
-              close();
-            }}
+            canArchive={!!orders.length}
+            onArchive={() => reset(true)}
+            onReset={() => reset(false)}
           />
+        </Dialog>
+      )}
+      {overlay === "hub" && (
+        <Dialog title={`${city(hub)} Distribution Hub`} onClose={close} variant="hub-popover">
+          <div className="stack">
+            <p className="hub-info">
+              <MapPin size={17} />
+              {hub.address} · {hub.name}
+            </p>
+            <p className="hub-info">
+              <Clock3 size={17} />
+              {hub.pickup_minutes} min pickup · {hub.express_minutes} min courier
+            </p>
+            <p>{hub.instructions}</p>
+            <div className="unit-summary">
+              <strong>{ledger.volatile ? "Local session" : "Live sync on this device"}</strong>
+              <small>
+                Sample inventory refreshes after orders, holds and cancellations
+                {ledger.volatile ? "." : " across browser tabs."} No external warehouse feed.
+              </small>
+              {ledger.synced && (
+                <small>Last checked {new Date(ledger.synced).toLocaleTimeString("en-US")}</small>
+              )}
+            </div>
+            <button type="button" className="primary" onClick={edit}>
+              <Truck size={17} />
+              Change truck or hub
+            </button>
+          </div>
         </Dialog>
       )}
       {overlay === "truck" && (
@@ -391,11 +482,45 @@ export function Demo({ directory, fleet, selection: initialSelection }: DemoProp
       )}
       {overlay === "catalog" && (
         <Dialog title="Parts catalog" onClose={close} drawer>
-          <Catalog fleet={fleet} selection={selection} orders={orders} onSelect={(part) => ask(part.sku)} />
+          <Catalog
+            fleet={fleet}
+            selection={selection}
+            orders={orders}
+            onSelect={(part, reference) => ask(reference ?? part.sku)}
+          />
+        </Dialog>
+      )}
+      {quick && q && (
+        <Dialog
+          title={q.fits ? "Quick Order" : "Check fitment"}
+          onClose={close}
+          drawer
+          variant="order-drawer"
+          locked={!!status && !!quick.turn}
+        >
+          <OrderDrawer
+            fleet={fleet}
+            orders={orders}
+            q={q}
+            expanded={quick.expanded}
+            turn={quick.turn}
+            status={status}
+            error={error}
+            busy={!!status}
+            onReview={(part) => quickOrder(part, quick.expanded)}
+            onRoadside={() => quickOrder(q.part, quick.expanded, priorityFor(selection))}
+            onAsk={() =>
+              ask(`Check ${q.part.sku} for unit #${q.unit_number}. Does it fit and what will I pay?`)
+            }
+            onSwitchHub={(hub_id) => quickOrder(q.part, quick.expanded, { ...selection, hub_id })}
+            onSubmit={confirm}
+            onOrders={showOrders}
+            onEdit={edit}
+          />
         </Dialog>
       )}
       {payment && (
-        <Dialog title="Simulated checkout" onClose={close}>
+        <Dialog title="Simulated checkout" onClose={close} locked={!!status}>
           {error && (
             <p className="blocked" role="alert">
               {error}
@@ -405,8 +530,35 @@ export function Demo({ directory, fleet, selection: initialSelection }: DemoProp
           <MockCheckout
             fleet={fleet}
             order={payment}
-            onPay={() => settle(true)}
-            onCancel={() => settle(false)}
+            onPay={() => settle(payment, true)}
+            onCancel={() => settle(payment, false)}
+          />
+        </Dialog>
+      )}
+      {doc && object?.kind === "document" && (
+        <Dialog
+          key={doc.status}
+          title={
+            doc.status === "confirmed"
+              ? "Order confirmed"
+              : doc.status === "review"
+                ? "Request submitted"
+                : "Order details"
+          }
+          onClose={close}
+          drawer
+          variant="order-drawer printable"
+          locked={!!status}
+        >
+          <OrderDocument
+            fleet={fleet}
+            order={doc}
+            archived={object.archived}
+            busy={!!status}
+            onWithdraw={(o) => settle(o, false)}
+            onOrders={showOrders}
+            onCheckout={checkout}
+            error={error}
           />
         </Dialog>
       )}

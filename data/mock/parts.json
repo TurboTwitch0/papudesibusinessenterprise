@@ -1,126 +1,1098 @@
 {
   "currency": "USD",
   "hubs": [
-    { "hub_id": "DAL", "name": "Dallas, TX", "express_minutes": 20 },
-    { "hub_id": "MEM", "name": "Memphis, TN", "express_minutes": 15 },
-    { "hub_id": "PHX", "name": "Phoenix, AZ", "express_minutes": 25 }
+    {
+      "hub_id": "DAL",
+      "name": "Dallas, TX",
+      "address": "4820 Irving Blvd",
+      "instructions": "Enter at Gate 2. Bring the pickup code and unit number to the parts counter at Dock 4.",
+      "pickup_minutes": 45,
+      "express_minutes": 20,
+      "rush_cents": 3900,
+      "timezone": "America/Chicago"
+    },
+    {
+      "hub_id": "FTW",
+      "name": "Fort Worth, TX",
+      "address": "3020 Meacham Blvd",
+      "instructions": "Use the north truck entrance and give the pickup code to the clerk at Counter B.",
+      "pickup_minutes": 30,
+      "express_minutes": 25,
+      "rush_cents": 4500,
+      "timezone": "America/Chicago"
+    },
+    {
+      "hub_id": "HOU",
+      "name": "Houston, TX",
+      "address": "8050 Wallisville Rd",
+      "instructions": "Use the east service lane. Show the pickup code and unit number at Dock 7.",
+      "pickup_minutes": 50,
+      "express_minutes": 35,
+      "rush_cents": 4900,
+      "timezone": "America/Chicago"
+    },
+    {
+      "hub_id": "MEM",
+      "name": "Memphis, TN",
+      "address": "3740 Lamar Ave",
+      "instructions": "Check in at the service counter inside Gate 1 with the pickup code.",
+      "pickup_minutes": 35,
+      "express_minutes": 15,
+      "rush_cents": 3500,
+      "timezone": "America/Chicago"
+    },
+    {
+      "hub_id": "PHX",
+      "name": "Phoenix, AZ",
+      "address": "4520 W Buckeye Rd",
+      "instructions": "Stop at the west gate. Show the pickup code to the parts desk at Bay 3.",
+      "pickup_minutes": 40,
+      "express_minutes": 25,
+      "rush_cents": 4200,
+      "timezone": "America/Phoenix"
+    }
   ],
   "parts": [
     {
-      "sku": "OF-1842",
-      "name": "Oil filter",
-      "aliases": ["engine oil filter", "oil filters", "oil change", "lube filter"],
+      "sku": "P582506",
+      "name": "Detroit DD15 Cartridge Oil Filter Kit",
+      "brand": "Donaldson",
       "category": "oil_filter",
+      "oem": "A4711800209",
+      "sourcing": "Aftermarket",
       "price_cents": 4895,
+      "stock": {
+        "DAL": 18,
+        "FTW": 4,
+        "HOU": 6,
+        "MEM": 5,
+        "PHX": 8
+      },
+      "bins": {
+        "DAL": "A-12-04",
+        "FTW": "B-12-04",
+        "HOU": "C-12-04",
+        "MEM": "D-12-04",
+        "PHX": "E-12-04"
+      },
       "fits": [
         {
           "make": "Freightliner",
           "model": "Cascadia",
-          "from": 2020,
+          "from": 2021,
           "to": 2025,
           "engines": ["Detroit DD15", "Detroit DD13"]
-        },
-        { "make": "Kenworth", "model": "T680", "from": 2021, "to": 2024 }
+        }
       ],
-      "stock": { "DAL": 18, "MEM": 5, "PHX": 8 }
+      "aliases": [
+        "oil filter",
+        "oil filters",
+        "oil change",
+        "lube filter",
+        "engine oil filter",
+        "oil service",
+        "A4711800009",
+        "Donaldson oil filter"
+      ],
+      "legacy_sku": "OF-1842",
+      "warranty_months": 12,
+      "core_cents": 0,
+      "in_box": "Pleated cartridge and cap O-ring. Drain plug seal sold separately.",
+      "fit_note": "Gen 5 DD15 and DD13 cartridge housing. Check the engine serial number and the cap before release.",
+      "source": "https://www.donaldson.com/content/dam/donaldson/engine-hydraulics-bulk/literature/north-america/engine-liquid/F111419-ENG/Engine-Liquid-Filters-for-Detroit-DD13-15-16-Engines.pdf",
+      "reference": {
+        "code": "A4721800509",
+        "description": "Detroit DD15 Spin-On Oil Filter Kit",
+        "note": "Older OE reference. This Gen 5 housing takes a cartridge. Do not order a spin-on from that label."
+      }
     },
     {
-      "sku": "BP-4707",
-      "name": "Brake pads",
-      "aliases": ["brake pad", "brakes", "front brake pads", "brake pad set"],
+      "sku": "K297277",
+      "name": "Bendix ADB22X Air Disc Brake Pad Set",
+      "brand": "Bendix",
       "category": "brakes",
-      "price_cents": 19900,
-      "fits": [
-        { "make": "Freightliner", "model": "Cascadia", "from": 2019, "to": 2025 },
-        { "make": "Volvo", "model": "VNL 760", "from": 2020, "to": 2023 }
-      ],
-      "stock": { "DAL": 6, "MEM": 1, "PHX": 4 }
-    },
-    {
-      "sku": "AF-2250",
+      "oem": "K297277",
       "sourcing": "OEM",
-      "name": "Air filter",
-      "aliases": ["air filters", "engine air filter", "intake filter", "air cleaner"],
+      "price_cents": 19900,
+      "stock": {
+        "DAL": 6,
+        "FTW": 8,
+        "HOU": 4,
+        "MEM": 1,
+        "PHX": 4
+      },
+      "bins": {
+        "DAL": "B-07-02",
+        "FTW": "C-07-02",
+        "HOU": "D-07-02",
+        "MEM": "E-07-02",
+        "PHX": "F-07-02"
+      },
+      "fits": [
+        {
+          "make": "Freightliner",
+          "model": "Cascadia",
+          "from": 2018,
+          "to": 2025,
+          "brakes": "Bendix ADB22X"
+        },
+        {
+          "make": "Kenworth",
+          "model": "T680",
+          "from": 2020,
+          "to": 2024,
+          "brakes": "Bendix ADB22X"
+        },
+        {
+          "make": "Volvo",
+          "model": "VNL 860",
+          "from": 2019,
+          "to": 2024,
+          "brakes": "Bendix ADB22X"
+        },
+        {
+          "make": "Volvo",
+          "model": "VNL 760",
+          "from": 2019,
+          "to": 2024,
+          "brakes": "Bendix ADB22X"
+        }
+      ],
+      "aliases": [
+        "brake pads",
+        "brake pad",
+        "brakes",
+        "front brake pads",
+        "brake pad set",
+        "disc brake",
+        "disc brakes",
+        "air disc pads",
+        "ADB22X",
+        "BX277",
+        "Bendix pads"
+      ],
+      "legacy_sku": "BP-4707",
+      "warranty_months": 12,
+      "core_cents": 0,
+      "in_box": "One axle set of four pads, retainer bars, springs and shear adapters.",
+      "fit_note": "BX277 friction for Bendix ADB22X calipers. Verify the axle’s caliper ID and duty cycle before service. This set excludes rotors and sensors.",
+      "source": "https://www.bendix.com/media/en/2024/release-pdfs/bendix-provides-reminders-and-product-updates-as-epa%E2%80%99s-copper-free-brake-initiative-reaches-its-finish-line.pdf",
+      "reference": {
+        "code": "K070796",
+        "description": "Bendix BX275",
+        "note": "Bendix replaced K070796 with K129276, then introduced the N-level BX277 kit K297277. Confirm the caliper tag before release."
+      }
+    },
+    {
+      "sku": "03-42776-010",
+      "name": "Cascadia Primary Engine Air Filter",
+      "brand": "Freightliner",
       "category": "air_filter",
+      "oem": "03-42776-010",
+      "sourcing": "OEM",
       "price_cents": 7900,
+      "stock": {
+        "DAL": 9,
+        "FTW": 2,
+        "HOU": 5,
+        "MEM": 3,
+        "PHX": 10
+      },
+      "bins": {
+        "DAL": "C-15-01",
+        "FTW": "D-15-01",
+        "HOU": "E-15-01",
+        "MEM": "F-15-01",
+        "PHX": "G-15-01"
+      },
       "fits": [
-        { "make": "Freightliner", "model": "Cascadia", "from": 2020, "to": 2025 },
-        { "make": "Volvo", "model": "VNL 760", "from": 2020, "to": 2023, "verify_vin": true },
-        { "make": "Kenworth", "model": "T680", "from": 2021, "to": 2024 }
+        {
+          "make": "Freightliner",
+          "model": "Cascadia",
+          "from": 2018,
+          "to": 2025
+        }
       ],
-      "stock": { "DAL": 9, "MEM": 3, "PHX": 10 }
+      "aliases": [
+        "air filter",
+        "air filters",
+        "engine air filter",
+        "intake filter",
+        "air cleaner",
+        "primary air element",
+        "primary engine air",
+        "03-42086-010"
+      ],
+      "legacy_sku": "AF-2250",
+      "warranty_months": 12,
+      "core_cents": 0,
+      "in_box": "Primary element with molded perimeter seal. Safety element and housing sold separately.",
+      "fit_note": "Cascadia P4 air box. Match the housing number and seal profile. A Baldwin CA5790 interchange needs a separate housing check.",
+      "source": "https://www.jtlparts.com/products/power-filter-03-42776-010"
     },
     {
-      "sku": "HL-9080",
-      "name": "Headlight",
-      "aliases": ["headlights", "head light", "headlamp", "headlamps", "headlight assembly"],
+      "sku": "A66-01405-002",
+      "name": "Cascadia LED Projector Headlight (Driver Side)",
+      "brand": "Freightliner",
       "category": "lighting",
+      "oem": "A66-01405-002",
+      "sourcing": "OEM",
       "price_cents": 24995,
-      "fits": [{ "make": "Freightliner", "model": "Cascadia", "from": 2021, "to": 2025 }],
-      "stock": { "DAL": 3, "MEM": 0, "PHX": 2 }
+      "stock": {
+        "DAL": 3,
+        "FTW": 1,
+        "HOU": 2,
+        "MEM": 0,
+        "PHX": 2
+      },
+      "bins": {
+        "DAL": "D-08-03",
+        "FTW": "E-08-03",
+        "HOU": "F-08-03",
+        "MEM": "G-08-03",
+        "PHX": "H-08-03"
+      },
+      "fits": [
+        {
+          "make": "Freightliner",
+          "model": "Cascadia",
+          "from": 2018,
+          "to": 2025
+        }
+      ],
+      "aliases": [
+        "headlight",
+        "headlights",
+        "head light",
+        "headlamp",
+        "headlamps",
+        "headlight assembly",
+        "driver side headlight",
+        "left headlamp",
+        "led projector"
+      ],
+      "legacy_sku": "HL-9080",
+      "warranty_months": 24,
+      "core_cents": 0,
+      "in_box": "Left LED lamp assembly, integrated daytime running light and turn signal. Mounting hardware sold separately.",
+      "fit_note": "Left side for the P4 LED package. Compare the harness, connector and installed lamp label against the build sheet.",
+      "source": "https://dtnapartscap.com/media/0e1ly0cs/p4-headlights-info-sheet-alliance_final.pdf",
+      "reference": {
+        "code": "A66-01407-002",
+        "description": "Unverified fleet reference",
+        "note": "DTNA lists A66-01405-002 for the driver-side LED family. Verify the label and VIN before substituting."
+      }
     },
     {
-      "sku": "SB-8200",
-      "name": "Serpentine belt",
-      "aliases": ["belt", "drive belt", "fan belt"],
+      "sku": "K081059",
+      "name": "DD15 Micro-V Serpentine Belt",
+      "brand": "Gates",
       "category": "belt",
+      "oem": "K081059",
+      "sourcing": "OEM",
       "price_cents": 6440,
+      "stock": {
+        "DAL": 4,
+        "FTW": 8,
+        "HOU": 2,
+        "MEM": 7,
+        "PHX": 0
+      },
+      "bins": {
+        "DAL": "E-06-01",
+        "FTW": "F-06-01",
+        "HOU": "G-06-01",
+        "MEM": "H-06-01",
+        "PHX": "I-06-01"
+      },
       "fits": [
-        { "make": "Freightliner", "model": "Cascadia", "from": 2019, "to": 2023 },
-        { "make": "Volvo", "model": "VNL 760", "from": 2018, "to": 2024 }
+        {
+          "make": "Freightliner",
+          "model": "Cascadia",
+          "from": 2021,
+          "to": 2025,
+          "engines": ["Detroit DD15"]
+        }
       ],
-      "stock": { "DAL": 4, "MEM": 7, "PHX": 0 }
+      "aliases": ["belt", "drive belt", "fan belt", "serpentine belt", "alternator belt"],
+      "legacy_sku": "SB-8200",
+      "warranty_months": 12,
+      "core_cents": 0,
+      "in_box": "One eight-rib accessory belt. Tensioner sold separately.",
+      "fit_note": "Match the belt routing and accessory drive option on the DD15. The fan drive can use a separate belt.",
+      "source": "https://eliteracefab.com/products/gates-2014-freightliner-cascadia-dd15-diesel-water-pump-alt-a-c-standard-v-ribbed-belt"
     },
     {
-      "sku": "BAT-31",
-      "name": "Battery",
-      "aliases": ["batteries", "starter battery", "truck battery", "group 31"],
+      "sku": "1231MF",
+      "name": "Group 31 Starting Battery · 1,000 CCA",
+      "brand": "Deka",
       "category": "battery",
+      "oem": "1231MF",
+      "sourcing": "OEM",
       "price_cents": 19499,
+      "stock": {
+        "DAL": 0,
+        "FTW": 7,
+        "HOU": 4,
+        "MEM": 5,
+        "PHX": 11
+      },
+      "bins": {
+        "DAL": "F-02-04",
+        "FTW": "G-02-04",
+        "HOU": "H-02-04",
+        "MEM": "I-02-04",
+        "PHX": "J-02-04"
+      },
       "fits": [
-        { "make": "Freightliner", "model": "Cascadia", "from": 2019, "to": 2025 },
-        { "make": "Volvo", "model": "VNL 760", "from": 2020, "to": 2024 },
-        { "make": "Kenworth", "model": "T680", "from": 2020, "to": 2024 }
+        {
+          "make": "Freightliner",
+          "model": "Cascadia",
+          "from": 2018,
+          "to": 2025
+        },
+        {
+          "make": "Kenworth",
+          "model": "T680",
+          "from": 2020,
+          "to": 2024
+        },
+        {
+          "make": "Volvo",
+          "model": "VNL 860",
+          "from": 2019,
+          "to": 2024
+        },
+        {
+          "make": "Volvo",
+          "model": "VNL 760",
+          "from": 2019,
+          "to": 2024
+        }
       ],
-      "stock": { "DAL": 0, "MEM": 5, "PHX": 11 }
+      "aliases": ["battery", "batteries", "starter battery", "truck battery", "group 31"],
+      "legacy_sku": "BAT-31",
+      "warranty_months": 18,
+      "core_cents": 2500,
+      "in_box": "One 12 V flooded battery with threaded studs. Cables and hold-downs excluded.",
+      "fit_note": "Check terminal layout and the fleet’s starting-bank specification. A returned eligible core earns a credit at the counter.",
+      "source": "https://www.eastpennmanufacturing.com/assets/base/0010.pdf"
     },
     {
-      "sku": "FF-8490",
-      "name": "Fuel filter",
-      "aliases": ["fuel filters", "diesel filter", "fuel water separator"],
+      "sku": "P582831",
+      "name": "Detroit Gen 5 Fuel Filter Kit",
+      "brand": "Donaldson",
       "category": "fuel_filter",
+      "oem": "A4720921705",
+      "sourcing": "Aftermarket",
       "price_cents": 3699,
+      "stock": {
+        "DAL": 13,
+        "FTW": 2,
+        "HOU": 4,
+        "MEM": 6,
+        "PHX": 0
+      },
+      "bins": {
+        "DAL": "A-13-02",
+        "FTW": "B-13-02",
+        "HOU": "C-13-02",
+        "MEM": "D-13-02",
+        "PHX": "E-13-02"
+      },
       "fits": [
-        { "make": "Freightliner", "model": "Cascadia", "from": 2021, "to": 2025 },
-        { "make": "Volvo", "model": "VNL 760", "from": 2020, "to": 2022 }
+        {
+          "make": "Freightliner",
+          "model": "Cascadia",
+          "from": 2021,
+          "to": 2025,
+          "engines": ["Detroit DD15", "Detroit DD13"]
+        }
       ],
-      "stock": { "DAL": 13, "MEM": 6, "PHX": 0 }
+      "aliases": ["fuel filter", "fuel filters", "diesel filter", "fuel water separator"],
+      "legacy_sku": "FF-8490",
+      "warranty_months": 12,
+      "core_cents": 0,
+      "in_box": "Pre-screen, coalescer and final filter elements.",
+      "fit_note": "Gen 5 Detroit DD13 and DD15 engine-mounted fuel filter housing. Verify any frame-mounted separator separately.",
+      "source": "https://www.donaldson.com/content/dam/donaldson/engine-hydraulics-bulk/literature/north-america/engine-liquid/F111419-ENG/Engine-Liquid-Filters-for-Detroit-DD13-15-16-Engines.pdf"
     },
     {
-      "sku": "ALT-160",
-      "name": "Alternator",
-      "aliases": ["alternators", "charging system"],
+      "sku": "8600203",
+      "name": "36SI Alternator · 12 V, 160 A",
+      "brand": "Delco Remy",
       "category": "alternator",
+      "oem": "8600203",
+      "sourcing": "OEM",
       "price_cents": 31950,
+      "stock": {
+        "DAL": 2,
+        "FTW": 2,
+        "HOU": 1,
+        "MEM": 0,
+        "PHX": 3
+      },
+      "bins": {
+        "DAL": "H-21-03",
+        "FTW": "I-21-03",
+        "HOU": "J-21-03",
+        "MEM": "K-21-03",
+        "PHX": "L-21-03"
+      },
       "fits": [
-        { "make": "Freightliner", "model": "Cascadia", "from": 2020, "to": 2025 },
-        { "make": "Kenworth", "model": "T680", "from": 2021, "to": 2024 }
+        {
+          "make": "Freightliner",
+          "model": "Cascadia",
+          "from": 2018,
+          "to": 2025
+        },
+        {
+          "make": "Kenworth",
+          "model": "T680",
+          "from": 2020,
+          "to": 2024
+        }
       ],
-      "stock": { "DAL": 2, "MEM": 0, "PHX": 3 }
+      "aliases": ["alternator", "alternators", "charging system", "36SI"],
+      "legacy_sku": "ALT-160",
+      "warranty_months": 24,
+      "core_cents": 5000,
+      "in_box": "One pad-mount alternator with remote sense. Belt sold separately.",
+      "fit_note": "Check pad mount pattern, amperage and remote sense connector against the build sheet.",
+      "source": "https://excelerator.com/truck-parts/en/product-category/electrical-charging-and-starting/alternator-generator-and-related-components/alternator-assembly/alternator-36si-160a-pad-with-remote/p/DR++8600203"
     },
     {
-      "sku": "AM-2250",
-      "name": "Aftermarket air filter",
-      "aliases": ["aftermarket air filters", "replacement intake element"],
+      "sku": "P628541",
+      "name": "Cascadia P4 Replacement Air Filter",
+      "brand": "Donaldson",
       "category": "air_filter",
+      "oem": "03-42776-010",
       "sourcing": "Aftermarket",
       "price_cents": 5450,
+      "stock": {
+        "DAL": 7,
+        "FTW": 3,
+        "HOU": 6,
+        "MEM": 2,
+        "PHX": 5
+      },
+      "bins": {
+        "DAL": "C-15-02",
+        "FTW": "D-15-02",
+        "HOU": "E-15-02",
+        "MEM": "F-15-02",
+        "PHX": "G-15-02"
+      },
       "fits": [
-        { "make": "Freightliner", "model": "Cascadia", "from": 2020, "to": 2025 },
-        { "make": "Volvo", "model": "VNL 760", "from": 2020, "to": 2023 },
-        { "make": "Kenworth", "model": "T680", "from": 2021, "to": 2024 }
+        {
+          "make": "Freightliner",
+          "model": "Cascadia",
+          "from": 2018,
+          "to": 2025
+        }
       ],
-      "stock": { "DAL": 7, "MEM": 2, "PHX": 5 }
+      "aliases": [
+        "aftermarket air filter",
+        "aftermarket air filters",
+        "replacement intake element",
+        "Donaldson air filter"
+      ],
+      "legacy_sku": "AM-2250",
+      "warranty_months": 12,
+      "core_cents": 0,
+      "in_box": "Primary filter element with integral seal. Housing sold separately.",
+      "fit_note": "Match the P4 air box and seal before release. A replacement element does not include the air cleaner housing.",
+      "source": "https://www.jtlparts.com/products/power-filter-03-42776-010"
+    },
+    {
+      "sku": "A4711800209",
+      "name": "Detroit Gen 5 OEM Oil Filter Kit",
+      "brand": "Detroit",
+      "category": "oil_filter",
+      "oem": "A4711800209",
+      "sourcing": "OEM",
+      "price_cents": 5895,
+      "stock": {
+        "DAL": 12,
+        "FTW": 3,
+        "HOU": 3,
+        "MEM": 6,
+        "PHX": 7
+      },
+      "bins": {
+        "DAL": "A-12-03",
+        "FTW": "B-12-03",
+        "HOU": "C-12-03",
+        "MEM": "D-12-03",
+        "PHX": "E-12-03"
+      },
+      "fits": [
+        {
+          "make": "Freightliner",
+          "model": "Cascadia",
+          "from": 2021,
+          "to": 2025,
+          "engines": ["Detroit DD15", "Detroit DD13"]
+        }
+      ],
+      "aliases": ["oem oil filter", "oem oil filters", "detroit oem oil filter"],
+      "warranty_months": 12,
+      "core_cents": 0,
+      "in_box": "OE cartridge and cap O-ring. Oil sold separately.",
+      "fit_note": "Gen 5 cartridge housing. Confirm the engine serial number and filter cap.",
+      "source": "https://www.donaldson.com/content/dam/donaldson/engine-hydraulics-bulk/literature/north-america/engine-liquid/F111419-ENG/Engine-Liquid-Filters-for-Detroit-DD13-15-16-Engines.pdf"
+    },
+    {
+      "sku": "K182237",
+      "name": "Bendix BA237 Air Disc Pad Kit",
+      "brand": "Bendix",
+      "category": "brakes",
+      "oem": "K297277",
+      "sourcing": "Aftermarket",
+      "price_cents": 15850,
+      "stock": {
+        "DAL": 5,
+        "FTW": 4,
+        "HOU": 6,
+        "MEM": 3,
+        "PHX": 2
+      },
+      "bins": {
+        "DAL": "B-07-03",
+        "FTW": "C-07-03",
+        "HOU": "D-07-03",
+        "MEM": "E-07-03",
+        "PHX": "F-07-03"
+      },
+      "fits": [
+        {
+          "make": "Freightliner",
+          "model": "Cascadia",
+          "from": 2018,
+          "to": 2025,
+          "brakes": "Bendix ADB22X"
+        },
+        {
+          "make": "Kenworth",
+          "model": "T680",
+          "from": 2020,
+          "to": 2024,
+          "brakes": "Bendix ADB22X"
+        },
+        {
+          "make": "Volvo",
+          "model": "VNL 860",
+          "from": 2019,
+          "to": 2024,
+          "brakes": "Bendix ADB22X"
+        },
+        {
+          "make": "Volvo",
+          "model": "VNL 760",
+          "from": 2019,
+          "to": 2024,
+          "brakes": "Bendix ADB22X"
+        }
+      ],
+      "aliases": ["aftermarket brake pads", "BA237", "aftermarket brakes"],
+      "warranty_months": 12,
+      "core_cents": 0,
+      "in_box": "One axle set of pads and retention hardware. Rotors excluded.",
+      "fit_note": "Aftermarket linehaul friction for ADB22X. Verify caliper ID and linehaul duty before selecting BA237.",
+      "source": "https://www.bendix.com/media/en/2024/release-pdfs/bendix-provides-reminders-and-product-updates-as-epa%E2%80%99s-copper-free-brake-initiative-reaches-its-finish-line.pdf"
+    },
+    {
+      "sku": "ABP-N60B-71080L",
+      "name": "Alliance Cascadia LED Headlight (Driver Side)",
+      "brand": "Alliance",
+      "category": "lighting",
+      "oem": "A66-01405-002",
+      "sourcing": "Aftermarket",
+      "price_cents": 20895,
+      "stock": {
+        "DAL": 4,
+        "FTW": 1,
+        "HOU": 3,
+        "MEM": 1,
+        "PHX": 3
+      },
+      "bins": {
+        "DAL": "D-08-04",
+        "FTW": "E-08-04",
+        "HOU": "F-08-04",
+        "MEM": "G-08-04",
+        "PHX": "H-08-04"
+      },
+      "fits": [
+        {
+          "make": "Freightliner",
+          "model": "Cascadia",
+          "from": 2018,
+          "to": 2025
+        }
+      ],
+      "aliases": ["aftermarket headlight", "aftermarket headlights", "alliance headlamp", "71080L"],
+      "warranty_months": 12,
+      "core_cents": 0,
+      "in_box": "Driver-side LED assembly with DRL and turn signal.",
+      "fit_note": "For a Cascadia P4 with the LED package. Verify the connector and lamp revision.",
+      "source": "https://dtnapartscap.com/media/0e1ly0cs/p4-headlights-info-sheet-alliance_final.pdf"
+    },
+    {
+      "sku": "LF14000NN",
+      "name": "Cummins X15 Spin-On Oil Filter",
+      "brand": "Fleetguard",
+      "category": "oil_filter",
+      "oem": "4367100",
+      "sourcing": "Aftermarket",
+      "price_cents": 5195,
+      "stock": {
+        "DAL": 4,
+        "FTW": 14,
+        "HOU": 3,
+        "MEM": 2,
+        "PHX": 1
+      },
+      "bins": {
+        "DAL": "A-16-01",
+        "FTW": "B-16-01",
+        "HOU": "C-16-01",
+        "MEM": "D-16-01",
+        "PHX": "E-16-01"
+      },
+      "fits": [
+        {
+          "make": "Kenworth",
+          "model": "T680",
+          "from": 2020,
+          "to": 2024,
+          "engines": ["Cummins X15"]
+        }
+      ],
+      "aliases": [
+        "oil filter",
+        "oil filters",
+        "oil change",
+        "lube filter",
+        "engine oil filter",
+        "cummins oil filter",
+        "fleetguard",
+        "oil service"
+      ],
+      "warranty_months": 12,
+      "core_cents": 0,
+      "in_box": "Dual-flow spin-on filter with gasket.",
+      "fit_note": "Cummins X15 lube circuit with the 4367100 specification. Confirm the engine serial before release.",
+      "source": "https://www.baldwinfilters.com/content/dam/Parker-com/Literature/EMAM/EMAM_Baldwin_Heavy-Duty_Truck_Engine_Filter_Applications_Form-632.pdf"
+    },
+    {
+      "sku": "23658092",
+      "name": "Volvo D13 Full-Flow Oil Filter",
+      "brand": "Volvo",
+      "category": "oil_filter",
+      "oem": "23658092",
+      "sourcing": "OEM",
+      "price_cents": 4595,
+      "stock": {
+        "DAL": 5,
+        "FTW": 6,
+        "HOU": 20,
+        "MEM": 11,
+        "PHX": 3
+      },
+      "bins": {
+        "DAL": "A-18-02",
+        "FTW": "B-18-02",
+        "HOU": "C-18-02",
+        "MEM": "D-18-02",
+        "PHX": "E-18-02"
+      },
+      "fits": [
+        {
+          "make": "Volvo",
+          "model": "VNL 860",
+          "from": 2019,
+          "to": 2024
+        },
+        {
+          "make": "Volvo",
+          "model": "VNL 760",
+          "from": 2019,
+          "to": 2024
+        }
+      ],
+      "aliases": [
+        "oil filter",
+        "oil filters",
+        "oil change",
+        "lube filter",
+        "engine oil filter",
+        "volvo oil filter",
+        "oil service",
+        "21707133"
+      ],
+      "warranty_months": 12,
+      "core_cents": 0,
+      "in_box": "One full-flow spin-on element and integral seal. This is a single filter.",
+      "fit_note": "For the full-flow position. Confirm the engine build and number of filters required for a full service.",
+      "source": "https://fleetpropt.com/products/volvo-genuine-primary-oil-filter-full-flow-spin-on-for-d12-d13-mack-mp8-replaces-21707133-478736-23658092"
+    },
+    {
+      "sku": "PA32000",
+      "name": "T680 Primary Engine Air Filter",
+      "brand": "Baldwin",
+      "category": "air_filter",
+      "oem": "P621725",
+      "sourcing": "Aftermarket",
+      "price_cents": 6995,
+      "stock": {
+        "DAL": 2,
+        "FTW": 10,
+        "HOU": 4,
+        "MEM": 2,
+        "PHX": 3
+      },
+      "bins": {
+        "DAL": "C-16-01",
+        "FTW": "D-16-01",
+        "HOU": "E-16-01",
+        "MEM": "F-16-01",
+        "PHX": "G-16-01"
+      },
+      "fits": [
+        {
+          "make": "Kenworth",
+          "model": "T680",
+          "from": 2020,
+          "to": 2024
+        }
+      ],
+      "aliases": [
+        "air filter",
+        "air filters",
+        "engine air filter",
+        "intake filter",
+        "air cleaner",
+        "Baldwin T680",
+        "Baldwin air filter"
+      ],
+      "warranty_months": 12,
+      "core_cents": 0,
+      "in_box": "One EnduraCube primary element and integral seal.",
+      "fit_note": "Fits the P621725 housing on the fleet build. Verify housing depth against the installed filter.",
+      "source": "https://www.donaldson.com/content/dam/donaldson/engine-hydraulics-bulk/literature/north-america/air/f111632-eng/Genuine-PowerCore.pdf"
+    },
+    {
+      "sku": "P621725",
+      "name": "PACCAR T680 OEM Air Filter",
+      "brand": "PACCAR",
+      "category": "air_filter",
+      "oem": "P621725",
+      "sourcing": "OEM",
+      "price_cents": 8995,
+      "stock": {
+        "DAL": 1,
+        "FTW": 6,
+        "HOU": 3,
+        "MEM": 1,
+        "PHX": 2
+      },
+      "bins": {
+        "DAL": "C-16-02",
+        "FTW": "D-16-02",
+        "HOU": "E-16-02",
+        "MEM": "F-16-02",
+        "PHX": "G-16-02"
+      },
+      "fits": [
+        {
+          "make": "Kenworth",
+          "model": "T680",
+          "from": 2020,
+          "to": 2024
+        }
+      ],
+      "aliases": ["oem air filter", "oem air filters", "paccar air filter"],
+      "warranty_months": 18,
+      "core_cents": 0,
+      "in_box": "Primary air cleaner element. Housing excluded.",
+      "fit_note": "Use only with the P621725 air box. The shallow P621730 option uses a different element.",
+      "source": "https://www.donaldson.com/content/dam/donaldson/engine-hydraulics-bulk/literature/north-america/air/f111632-eng/Genuine-PowerCore.pdf"
+    },
+    {
+      "sku": "RS4642",
+      "name": "VNL Primary Engine Air Filter",
+      "brand": "Baldwin",
+      "category": "air_filter",
+      "oem": "20411815",
+      "sourcing": "Aftermarket",
+      "price_cents": 6395,
+      "stock": {
+        "DAL": 4,
+        "FTW": 2,
+        "HOU": 6,
+        "MEM": 3,
+        "PHX": 1
+      },
+      "bins": {
+        "DAL": "C-20-01",
+        "FTW": "D-20-01",
+        "HOU": "E-20-01",
+        "MEM": "F-20-01",
+        "PHX": "G-20-01"
+      },
+      "fits": [
+        {
+          "make": "Volvo",
+          "model": "VNL 860",
+          "from": 2019,
+          "to": 2024
+        },
+        {
+          "make": "Volvo",
+          "model": "VNL 760",
+          "from": 2019,
+          "to": 2024,
+          "verify_vin": true
+        }
+      ],
+      "aliases": [
+        "air filter",
+        "air filters",
+        "engine air filter",
+        "intake filter",
+        "air cleaner",
+        "volvo air filter",
+        "Baldwin air filter"
+      ],
+      "warranty_months": 12,
+      "core_cents": 0,
+      "in_box": "Radial seal outer element. Inner safety element is separate.",
+      "fit_note": "Confirm the radial-seal housing and outer element against the VIN. The inner element has a separate service part.",
+      "source": "https://www.baldwinfilters.com/content/dam/Parker-com/Literature/EMAM/EMAM_Baldwin_On-Highway_Filtration_Form607.pdf"
+    },
+    {
+      "sku": "20411815",
+      "name": "Volvo VNL OEM Air Filter",
+      "brand": "Volvo",
+      "category": "air_filter",
+      "oem": "20411815",
+      "sourcing": "OEM",
+      "price_cents": 8150,
+      "stock": {
+        "DAL": 2,
+        "FTW": 2,
+        "HOU": 5,
+        "MEM": 2,
+        "PHX": 1
+      },
+      "bins": {
+        "DAL": "C-20-02",
+        "FTW": "D-20-02",
+        "HOU": "E-20-02",
+        "MEM": "F-20-02",
+        "PHX": "G-20-02"
+      },
+      "fits": [
+        {
+          "make": "Volvo",
+          "model": "VNL 860",
+          "from": 2019,
+          "to": 2024
+        },
+        {
+          "make": "Volvo",
+          "model": "VNL 760",
+          "from": 2019,
+          "to": 2024,
+          "verify_vin": true
+        }
+      ],
+      "aliases": ["oem air filter", "oem air filters", "volvo oem air filter"],
+      "warranty_months": 18,
+      "core_cents": 0,
+      "in_box": "One primary outer air element with radial seal.",
+      "fit_note": "Confirm the air cleaner housing and outer element. This is not the inner safety element.",
+      "source": "https://www.baldwinfilters.com/content/dam/Parker-com/Literature/EMAM/EMAM_Baldwin_On-Highway_Filtration_Form607.pdf"
+    },
+    {
+      "sku": "CA5790",
+      "name": "Cascadia EnduraCube Air Filter",
+      "brand": "Baldwin",
+      "category": "air_filter",
+      "oem": "03-33648-001",
+      "sourcing": "Aftermarket",
+      "price_cents": 5695,
+      "stock": {
+        "DAL": 2,
+        "FTW": 3,
+        "HOU": 3,
+        "MEM": 1,
+        "PHX": 1
+      },
+      "bins": {
+        "DAL": "C-15-03",
+        "FTW": "D-15-03",
+        "HOU": "E-15-03",
+        "MEM": "F-15-03",
+        "PHX": "G-15-03"
+      },
+      "fits": [
+        {
+          "make": "Freightliner",
+          "model": "Cascadia",
+          "from": 2018,
+          "to": 2025,
+          "verify_vin": true
+        }
+      ],
+      "aliases": [
+        "Baldwin Cascadia air filter",
+        "Baldwin CA5790",
+        "Baldwin air filter",
+        "Baldwin primary air filter"
+      ],
+      "warranty_months": 12,
+      "core_cents": 0,
+      "in_box": "One EnduraCube panel element and integrated seal.",
+      "fit_note": "Baldwin lists the 03-33648-001 housing. A P4 interchange with 03-42776-010 is unconfirmed. Match the air box and VIN first.",
+      "source": "https://www.baldwinfilters.com/content/dam/Parker-com/Literature/EMAM/EMAM_Baldwin_EnduraCube_Air_Filter_Application_Guide_Form-635.pdf"
+    },
+    {
+      "sku": "ABP-N60B-71340L",
+      "name": "T680 LED Projector Headlight (Driver Side)",
+      "brand": "Alliance",
+      "category": "lighting",
+      "oem": "P54-6164-100",
+      "sourcing": "Aftermarket",
+      "price_cents": 27800,
+      "stock": {
+        "DAL": 1,
+        "FTW": 4,
+        "HOU": 3,
+        "MEM": 1,
+        "PHX": 2
+      },
+      "bins": {
+        "DAL": "D-09-01",
+        "FTW": "E-09-01",
+        "HOU": "F-09-01",
+        "MEM": "G-09-01",
+        "PHX": "H-09-01"
+      },
+      "fits": [
+        {
+          "make": "Kenworth",
+          "model": "T680",
+          "from": 2020,
+          "to": 2021,
+          "verify_vin": true
+        }
+      ],
+      "aliases": [
+        "headlight",
+        "headlights",
+        "head light",
+        "headlamp",
+        "headlamps",
+        "headlight assembly",
+        "left lamp"
+      ],
+      "warranty_months": 24,
+      "core_cents": 0,
+      "in_box": "One left LED projection lamp with daytime running light.",
+      "fit_note": "Verify the 2013–21 T680 body style and connector against the VIN before selecting a driver-side assembly.",
+      "source": "https://dtnapartscap.com/parts-categories/electrical/headlights-alliance/"
+    },
+    {
+      "sku": "23680018",
+      "name": "VNL LED Projector Headlight (Driver Side)",
+      "brand": "Volvo",
+      "category": "lighting",
+      "oem": "23680018",
+      "sourcing": "OEM",
+      "price_cents": 38450,
+      "stock": {
+        "DAL": 3,
+        "FTW": 4,
+        "HOU": 3,
+        "MEM": 3,
+        "PHX": 1
+      },
+      "bins": {
+        "DAL": "D-11-01",
+        "FTW": "E-11-01",
+        "HOU": "F-11-01",
+        "MEM": "G-11-01",
+        "PHX": "H-11-01"
+      },
+      "fits": [
+        {
+          "make": "Volvo",
+          "model": "VNL 860",
+          "from": 2019,
+          "to": 2024,
+          "verify_vin": true
+        },
+        {
+          "make": "Volvo",
+          "model": "VNL 760",
+          "from": 2019,
+          "to": 2024,
+          "verify_vin": true
+        }
+      ],
+      "aliases": [
+        "headlight",
+        "headlights",
+        "head light",
+        "headlamp",
+        "headlamps",
+        "headlight assembly",
+        "left lamp"
+      ],
+      "warranty_months": 24,
+      "core_cents": 0,
+      "in_box": "One left LED projector assembly. Harness sold separately.",
+      "fit_note": "VNL lamp and connector options vary by build. Verify the lamp number and VIN before release.",
+      "source": "https://www.headlightsdepot.com/left-driver-side-full-led-headlight-with-control-module-for-2018-2024-volvo-vnl-vnr-sku-373-1134lxasn2.html"
+    },
+    {
+      "sku": "PF46081",
+      "name": "Volvo D13 Fuel Water Separator",
+      "brand": "Baldwin",
+      "category": "fuel_filter",
+      "oem": "K371029",
+      "sourcing": "Aftermarket",
+      "price_cents": 3995,
+      "stock": {
+        "DAL": 2,
+        "FTW": 5,
+        "HOU": 1,
+        "MEM": 6,
+        "PHX": 1
+      },
+      "bins": {
+        "DAL": "A-20-04",
+        "FTW": "B-20-04",
+        "HOU": "C-20-04",
+        "MEM": "D-20-04",
+        "PHX": "E-20-04"
+      },
+      "fits": [
+        {
+          "make": "Volvo",
+          "model": "VNL 760",
+          "from": 2019,
+          "to": 2024
+        }
+      ],
+      "aliases": ["fuel filter", "fuel filters", "diesel filter", "fuel water separator"],
+      "warranty_months": 12,
+      "core_cents": 0,
+      "in_box": "One separator element and seals.",
+      "fit_note": "For the fleet’s 2021 VNL D13 water separator module. Match the bowl number to the installed housing.",
+      "source": "https://www.baldwinfilters.com/content/dam/Parker-com/Literature/EMAM/EMAM_Baldwin_On-Highway_Filtration_Form607.pdf"
     }
   ]
 }

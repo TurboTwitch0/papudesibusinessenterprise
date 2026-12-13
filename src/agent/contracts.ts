@@ -1,31 +1,7 @@
 import { z } from "zod";
 import type { DemoOrder, DemoQuote } from "../mock/simulation";
 
-const unit = z.string().trim().min(1).max(36);
-const company = z.string().regex(/^[a-z][a-z0-9_-]{0,47}$/);
-const hub = z.string().regex(/^[A-Z]{3}$/);
-const sku = z.string().regex(/^[A-Z0-9][A-Z0-9-]{1,39}$/);
-const id = z.string().regex(/^[0-9A-F]{8}$/);
-const cents = z.int().min(0).max(100_000_000);
-const selection = z.strictObject({
-  company_id: company,
-  unit_number: unit,
-  hub_id: hub,
-  priority: z.literal("roadside").optional(),
-});
-const record = selection.extend({
-  id,
-  sku,
-  total_cents: cents,
-  driver_cents: cents,
-  currency: z.literal("USD"),
-  seal: z
-    .string()
-    .regex(/^[0-9a-f]{64}$/)
-    .optional(),
-  status: z.enum(["pending", "confirmed", "cancelled"]),
-  tag: z.enum(["driver-share", "fleet-covered"]),
-});
+import { cents, company, id, sku, selection, record, po, destination } from "../mock/records";
 const base = z.strictObject({
   context: selection,
   orders: z.array(record).max(100).default([]),
@@ -42,7 +18,14 @@ export const requestSchema = z.discriminatedUnion("action", [
     message: z.string().trim().min(1).max(240),
     previous_sku: sku.optional(),
   }),
-  base.extend({ action: z.literal("confirm"), accepted: z.literal(true), quote: proof }),
+  base.extend({
+    action: z.literal("confirm"),
+    accepted: z.literal(true),
+    quote: proof,
+    mode: z.enum(["order", "approval", "exception"]).optional(),
+    po: po.optional(),
+    destination: destination.optional(),
+  }),
   base.extend({ action: z.literal("cancel"), order_id: id }),
   base.extend({
     action: z.literal("mock_payment"),
@@ -69,15 +52,20 @@ export type Source = {
   excerpt: string;
 };
 export type ProviderName = "local" | "openai" | "gemini" | "groq";
+export type FleetTopic = "orders" | "limits" | "hub" | "roadside";
 export type AssistantAnswer = {
   kind: "answer";
   provider: ProviderName;
   message: string;
   options: string[];
+  topic?: FleetTopic;
+  orderId?: string;
   listings?: DemoQuote[];
   comparison?: boolean;
   quote?: DemoQuote;
   proof?: QuoteProof;
+  reviewProof?: QuoteProof;
+  references?: { title: string; url: string }[];
   citation?: Source;
   showLocations?: boolean;
   requiresHubChange?: boolean;

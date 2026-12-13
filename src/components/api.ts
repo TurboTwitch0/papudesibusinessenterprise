@@ -21,7 +21,8 @@ async function request(body: ChatInput): Promise<ChatResponse> {
   return data;
 }
 
-export type Turn = { id: string; input: string; answer: AssistantAnswer };
+// A small in-memory photo preview belongs to the UI only. It never enters the request or order history.
+export type Turn = { id: string; input: string; answer: AssistantAnswer; photo?: string };
 
 export async function askAssistant(
   input: string,
@@ -31,7 +32,10 @@ export async function askAssistant(
 ): Promise<Turn> {
   const answer = await request({ action: "ask", context, orders, message: input, previous_sku });
   if (answer.kind !== "answer") throw new Error("The assistant returned an unexpected response.");
-  const id = answer.proof?.id ?? `reply-${crypto.getRandomValues(new Uint32Array(2)).join("-")}`;
+  const id =
+    answer.proof?.id ??
+    answer.reviewProof?.id ??
+    `reply-${crypto.getRandomValues(new Uint32Array(2)).join("-")}`;
   return { id, input, answer };
 }
 

@@ -80,7 +80,24 @@ async function scanCodes(canvas: HTMLCanvasElement, parts: Part[], signal: Abort
   }
 }
 
-export function Scanner({ fleet, onSelect }: { fleet: DemoFleet; onSelect: (part: Part) => void }) {
+function thumbnail(source: HTMLCanvasElement) {
+  const canvas = document.createElement("canvas");
+  const ratio = 240 / Math.max(source.width, source.height);
+  canvas.width = Math.max(1, Math.round(source.width * ratio));
+  canvas.height = Math.max(1, Math.round(source.height * ratio));
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return;
+  ctx.drawImage(source, 0, 0, canvas.width, canvas.height);
+  return canvas.toDataURL("image/jpeg", 0.82);
+}
+
+export function Scanner({
+  fleet,
+  onSelect,
+}: {
+  fleet: DemoFleet;
+  onSelect: (part: Part, photo?: string) => void;
+}) {
   const camera = useRef<HTMLInputElement>(null);
   const library = useRef<HTMLInputElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -231,7 +248,7 @@ export function Scanner({ fleet, onSelect }: { fleet: DemoFleet; onSelect: (part
         className="primary"
         disabled={loading || !selected}
         onClick={() => {
-          if (selected) onSelect(selected);
+          if (selected) onSelect(selected, photo && canvas.current ? thumbnail(canvas.current) : undefined);
         }}
       >
         Use {selected?.sku ?? "selected part"} in chat

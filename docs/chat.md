@@ -12,18 +12,21 @@ curl --fail-with-body http://localhost:3000/api/chat \
   --data '{"action":"ask","context":{"company_id":"summit","unit_number":"4821","hub_id":"DAL"},"message":"What do I pay for brake pads?"}'
 ```
 
-The expected SKU is `BP-4707`. The response contains `quote.part.price_cents` of 18450, `quote.stock.available` of 6, `quote.due` of 3500, and section 1.2 of `SF-MAINT-01`. All amounts use integer USD cents. The server returns a short-lived `proof` only for orderable quotes.
+The expected SKU is `K297277`. The response contains `quote.part.price_cents` of 18450, `quote.stock.available` of 6, `quote.due` of 3500, and section 1.2 of `SF-MAINT-01`. All amounts use integer USD cents. The server returns a short-lived `proof` only for orderable quotes.
 
 ## Request and response contracts
 
-Each request includes `context` with a fleet, unit and hub. The server resolves the truck’s model, year, engine, masked VIN and pre-approval limit. The optional `"priority":"roadside"` field inside `context` requests priority pickup. Omit it for normal service. Changing priority requires a new signed quote. Include the current fleet’s `orders` array on each request after creating a draft or order. Keep the same browser session. See [contracts.ts](../src/agent/contracts.ts) for the Zod schema and [api.ts](../src/components/api.ts) for the TypeScript client.
+Each request includes `context` with a fleet, unit and hub. The server resolves the truck’s model, year, engine, brake assembly, sample VIN and pre-approval limit. The optional `"priority":"roadside"` field inside `context` requests a simulated emergency courier and adds the hub rush fee. Omit it for counter pickup. Changing priority requires a new signed quote. Include the current fleet’s `orders` array on each request after creating a draft or order. Keep the same browser session. See [contracts.ts](../src/agent/contracts.ts) for the Zod schema and [api.ts](../src/components/api.ts) for the TypeScript client.
 
 | Action | Additional input | Result |
 | --- | --- | --- |
 | `ask` | `message` with 1–240 characters and optional `previous_sku` | Choices, a list of priced matches, or a single quote with its applicable coverage citation and eligible proof |
-| `confirm` | `accepted` set to `true` and `quote` set to the exact returned `proof` | A fleet-covered order or a pending draft and a local `paymentLink` for the driver’s exact share |
+| `confirm` | `accepted` set to `true`, `mode` set to `order` (default) and `quote` set to `proof` | A fleet-covered order or a pending draft and a local `paymentLink` for the exact driver share |
+| `confirm` | `accepted` set to `true`, `mode` set to `approval` or `exception` and `quote` set to `reviewProof` | A signed `review` record. No stock hold or payment link |
 | `mock_payment` | `event` with `type` set to `payment.completed`, `company_id`, `order_id`, `amount_cents` and `currency` set to `USD` | The matching pending order becomes confirmed and consumes one held unit |
-| `cancel` | `order_id` of a pending draft | The hold is released and the draft becomes cancelled |
+| `cancel` | `order_id` of a draft or review | Release the hold on a pending payment or withdraw a request. Keep a cancelled record |
+
+Confirmation accepts an optional `po` of up to 36 characters. A roadside `destination` may contain a sample GPS point or mile marker of 3–96 characters. The home hub defaults to the truck’s sample location. Another hub requires a new stop. Standard pickup rejects a destination. The server assigns a unique six-digit `pickup_code` on confirmation of counter orders, including after payment. Review, draft and courier records have no code.
 
 The `tools` field records the operations applied to the request. A selection requiring clarification has no order or payment actions. The browser replaces its per-fleet history with the returned `orders` after each mutation. For an example of the full exchange including cookie handling, see the [HTTP tests](../tests/agent.test.ts).
 
@@ -37,21 +40,24 @@ The `tools` field records the operations applied to the request. A selection req
 | 415 | Expected `application/json` |
 | 503 | Mock mode is disabled |
 
-The request contents are limited to 100 sample orders and the selected fleet’s allowed listings. Responses use `Cache-Control: private, no-store`. The `ot_demo` session cookie is HttpOnly, scoped to the chat path and marked Secure over HTTPS. A server-only per-build key signs quotes and order records together with the session nonce. Set `MOCK_SIGNING_SECRET` to a private random value only if sample sessions need to survive rebuilds. Never commit secrets.
+The request contents are limited to 100 sample orders and the selected fleet’s allowed listings. Responses use `Cache-Control: private, no-store`. The `ot_demo` cookie has a one-year maximum age, is HttpOnly, scoped to the chat path and marked Secure over HTTPS. A server-only per-build key signs quotes and order records together with the session nonce. Set `MOCK_SIGNING_SECRET` to a private random value only if sample sessions need to survive rebuilds. Never commit secrets.
 
-A quote binds its identifier, expiry, selection, truck, SKU, displayed stock, amounts, fit and policy reference. The server computes a new quote and checks its signature at confirmation. A repeated successful confirmation or settlement against the same current history returns the existing order. Each history record is checked against its signature and the current fixtures. Users can still clear or replay a previous valid history. The history is a tab-local simulation with no shared reservation service or authenticated fleet membership. It must never be connected directly to real fulfillment.
+A quote binds its identifier, expiry, selection, truck, SKU, displayed stock, amounts, fit and policy reference. The server computes a new quote and checks its signature at confirmation. A repeated successful confirmation or settlement against the same current history returns the existing order. Each history record is checked against its signature and the current fixtures. Users can still clear or replay a previous valid history. The history is a browser-local simulation with no shared reservation service or authenticated fleet membership. It must never be connected directly to real fulfillment.
 
 ## How questions are answered
 
-- `Check Dallas hub pickup availability` lists compatible stock at the selected Dallas hub. Roadside mode lists orderable parts first. Preparation estimates come from each hub’s `express_minutes`. The driver selects the pickup hub.
+- `Check Dallas hub pickup availability` lists compatible stock at the selected Dallas hub. Roadside mode lists orderable parts first. Pickup uses `pickup_minutes`. Courier estimates use `express_minutes` after release. The driver selects the pickup hub.
 - `Compare OEM vs. aftermarket air filters` returns `comparison: true` and two `listings`. Each listing has its own SKU, price, stock, fit and driver share. Selecting one gets the detailed quote. Saving an item from a list never authorizes confirmation.
-- `quote.fit` is `exact`, `verify` or `incompatible`. Only exact matches reach coverage calculation. When the policy requires manager review or the calculated fleet share exceeds the unit’s cap, `approval` is true and `due` is null. No proof is issued. A different hub named in a question requires the driver to switch locations before taking action.
-- **Add to Order**, **Request approval** and **Request VIN check** update only the browser’s [review list](../src/mock/worklist.ts). These actions do not submit orders, reserve parts or send messages. The camera reader only puts a driver-selected SKU in the draft question. This endpoint does not accept image uploads.
+- `quote.fit` is `exact`, `verify` or `incompatible`. Only exact matches reach coverage calculation. When the policy requires manager review or the calculated fleet share exceeds the unit’s cap, `approval` is true and `due` is null. A zero limit requires approval on every order. Eligible review-only quotes carry `reviewProof`. Exclusions with self-pay and exception options carry both proofs. A different hub named in a question requires the driver to switch locations before taking action.
+- **Add to Order** and **Request VIN check** update only the browser’s [review list](../src/mock/worklist.ts). These actions do not submit orders, reserve parts or send messages. The camera reader uses the driver-confirmed SKU in the question. Its thumbnail remains in the open conversation. This endpoint does not accept image uploads.
 
 - Exact names, aliases and SKU codes resolve locally. Ambiguous matches, misspellings and similar descriptions produce buttons. The [local search](../src/agent/suggestions.ts) uses term frequency and inverse document frequency with cosine similarity over the current fleet’s allowed descriptions. A suggestion needs two overlapping terms and a minimum score of 0.62.
-- Follow-ups use the last quoted SKU. Ask `Is it covered?` to see the source title and format, or `What about Memphis?` to compare pickup locations from the default selection.
+- Follow-ups use the last quoted SKU. Ask `Is it covered?` to see the source title and format, `Which bin and how many?` for stock or `What about Memphis?` to compare pickup locations from the default selection.
+- Fleet questions can return a `topic` of `hub`, `limits`, `roadside` or `orders`. Ask `What is my pre-approval limit?`, `Which hub am I at?` or `What’s my pickup code?`. An order lookup can link to an `orderId` from the current unit’s verified records. The client displays the receipt and reads its current status. These questions never generate approval or purchase proofs.
 - [check_part_catalog](../src/mock/simulation.ts) is the only source for price, fit and stock. [check_company_policy](../src/agent/policy.ts) searches the matching company and document version for a verified passage. The structured rule controls the calculation. No language model sets costs, availability, eligibility, order state or payment amounts.
-- A $0 share creates a confirmed `fleet-covered` order. A positive share creates a `driver-share` draft. Its same-origin checkout URL only opens a simulation in the current tab. The event used to complete the simulation has no connection to Square. Approval requirements, missing terms, incompatibility and stockouts prevent checkout.
+- A $0 share creates a confirmed `fleet-covered` order. A positive share creates a `driver-share` draft. Its same-origin checkout URL opens only with the local history and matching cookie in that browser. The event used to complete the simulation has no connection to Square. Approval requirements, missing terms, incompatibility and stockouts prevent checkout.
+
+- The [parts expert](../src/agent/expert.ts) builds counter replies with catalog stock, bin, cost, warranty and coverage. Gen 5 DD15 oil questions link to Detroit’s manual. The client reveals words progressively and provides immediate screen-reader text. The server still returns one JSON response per request. See the [reference guide](catalog.md).
 
 ## Review policy material
 

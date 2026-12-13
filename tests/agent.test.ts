@@ -60,7 +60,10 @@ function client(env: AppEnv = {}) {
     assert.equal(response.headers.get("cache-control"), "private, no-store");
     const set = response.headers.get("set-cookie");
     if (set) {
-      assert.match(set, /^ot_demo=[a-f0-9]{64}; Path=\/api\/chat; HttpOnly; SameSite=Strict; Secure$/);
+      assert.match(
+        set,
+        /^ot_demo=[a-f0-9]{64}; Path=\/api\/chat; Max-Age=31536000; HttpOnly; SameSite=Strict; Secure$/,
+      );
       cookie = set.split(";")[0];
     }
     if (expected !== 200) {
@@ -105,9 +108,9 @@ test("the chat boundary rejects malformed, cross-site, disabled and over-limit r
     ask("a".repeat(241)),
     { ...request, action: "buy" },
     { ...request, total_cents: 1 },
-    ask("BP-4707", { ...summit, hub_id: "PHX" }),
-    ask("BP-4707", { ...summit, unit_number: "3305" }),
-    ask("BP-4707", { ...summit, company_id: "../summit" }),
+    ask("K297277", { ...summit, hub_id: "PHX" }),
+    ask("K297277", { ...summit, unit_number: "3305" }),
+    ask("K297277", { ...summit, company_id: "../summit" }),
   ]) {
     await api.send(invalid, 400);
   }
@@ -116,7 +119,7 @@ test("the chat boundary rejects malformed, cross-site, disabled and over-limit r
 test("a SKU yields only its fleet’s price, allowed warehouses and matching document section", async () => {
   const api = client();
   const a = await api.answer(ask("Is OF1842 covered?"));
-  const b = await api.answer(ask("Is OF-1842 covered?", pioneer));
+  const b = await api.answer(ask("Is P582506 covered?", pioneer));
   for (const item of [a, b]) {
     assert.deepEqual(item.tools, ["check_part_catalog", "check_company_policy"]);
     assert.equal(item.provider, "local");
@@ -129,7 +132,7 @@ test("a SKU yields only its fleet’s price, allowed warehouses and matching doc
   assert.equal(a.citation?.section, "1.1");
   assert.equal(a.quote?.part.price_cents, 4295);
   assert.equal(a.quote?.due, 0);
-  assert.deepEqual(a.quote?.part.stock, { DAL: 18, MEM: 5 });
+  assert.deepEqual(a.quote?.part.stock, { DAL: 18, FTW: 4, HOU: 6, MEM: 5 });
   assert.doesNotMatch(JSON.stringify(a), /Pioneer|PT-SERVICE|PHX/);
   assert.equal(b.citation?.document_id, "PT-SERVICE-02");
   assert.equal(b.citation?.format, "pdf");
@@ -162,14 +165,14 @@ test("document retrieval fails closed on foreign, missing, duplicate, stale or c
 test("catalog, coverage and stock filters return only the selected fleet's compatible choices", async () => {
   const api = client();
   const covered = await api.answer(ask("Which parts are fully covered?"));
-  assert.deepEqual(covered.options, ["OF-1842", "BAT-31", "FF-8490"]);
+  assert.deepEqual(covered.options, ["P582506", "1231MF", "P582831", "A4711800209"]);
   const available = await api.answer(ask("Which parts are in stock?"));
-  assert.equal(available.options.includes("BAT-31"), false);
+  assert.equal(available.options.includes("1231MF"), false);
   const review = await api.answer(ask("Which parts require approval?"));
-  assert.deepEqual(review.options, ["AF-2250", "AM-2250"]);
+  assert.deepEqual(review.options, ["03-42776-010", "P628541"]);
   const alternate = await api.answer(ask("Show all parts", { ...summit, unit_number: "6174" }));
-  assert.equal(alternate.options.includes("OF-1842"), false);
-  assert.deepEqual((await api.answer(ask("oil filtter"))).options, ["OF-1842"]);
+  assert.equal(alternate.options.includes("P582506"), false);
+  assert.deepEqual((await api.answer(ask("oil filtter"))).options, ["P582506"]);
 });
 
 test("context conflicts, unsupported scenarios, ambiguous input and conversational consent never authorize a purchase", async () => {
@@ -186,13 +189,13 @@ test("context conflicts, unsupported scenarios, ambiguous input and conversation
     "oil filter in Phoenix",
     "2021 Cascadia oil filter",
     "oil filter ZZ-347",
-    "ALT-160",
+    "8600203",
     "order two batteries",
     "headlight after a collision",
     "what about a radiator?",
     "how much is a tire?",
   ]) {
-    const choice = await api.answer({ ...ask(query), previous_sku: "OF-1842" });
+    const choice = await api.answer({ ...ask(query), previous_sku: "P582506" });
     assert.equal(choice.quote, undefined, query);
     assert.equal(choice.proof, undefined, query);
     assert.equal(choice.citation, undefined, query);
@@ -204,7 +207,7 @@ test("context conflicts, unsupported scenarios, ambiguous input and conversation
 
 test("follow-up coverage cites the same part, while changing pickup requires a new quote", async () => {
   const api = client();
-  const previous_sku = "BP-4707";
+  const previous_sku = "K297277";
   const covered = await api.answer({ ...ask("Is it covered?"), previous_sku });
   assert.equal(covered.quote?.due, 3500);
   assert.equal(covered.showPolicy, true);
@@ -224,7 +227,7 @@ test("approval, incompatible trucks and no stock prevent confirmation, percentag
   const review = await api.answer(ask("air filter"));
   assert.equal(review.quote?.due, null);
   assert.equal(review.proof, undefined);
-  const wrong = await api.answer(ask("oil filter", { ...summit, unit_number: "6174" }));
+  const wrong = await api.answer(ask("P582506", { ...summit, unit_number: "6174" }));
   assert.equal(wrong.quote?.fits, false);
   assert.deepEqual(wrong.tools, ["check_part_catalog"]);
   assert.equal(wrong.citation, undefined);
@@ -239,7 +242,7 @@ test("approval, incompatible trucks and no stock prevent confirmation, percentag
 
 test("explicit acceptance, current session, context, SKU, amount and expiry are enforced", async () => {
   const api = client();
-  const proof = await api.proof("BP-4707");
+  const proof = await api.proof("K297277");
   await api.send({ ...confirm(proof), accepted: false }, 400);
   await api.send({ ...confirm(proof), accepted: undefined }, 400);
   await api.send({ ...confirm(proof), driver_cents: 1 }, 400);
@@ -248,14 +251,14 @@ test("explicit acceptance, current session, context, SKU, amount and expiry are 
     await api.send(confirm(proof, [], context), 409);
   }
   for (const changed of [
-    { sku: "OF-1842" },
+    { sku: "P582506" },
     { expires_at: proof.expires_at + 1 },
     { signature: "0".repeat(64) },
   ]) {
     await api.send(confirm({ ...proof, ...changed }), 409);
   }
   const session = await sessionFor(new Request(url));
-  const quote = await orchestrate(requestSchema.parse(ask("BP-4707")), fleet, session, config, 1000);
+  const quote = await orchestrate(requestSchema.parse(ask("K297277")), fleet, session, config, 1000);
   assert.ok(quote.kind === "answer" && quote.proof);
   assert.equal(quote.proof.expires_at, 1000 + QUOTE_TTL);
   await assert.rejects(
@@ -266,8 +269,8 @@ test("explicit acceptance, current session, context, SKU, amount and expiry are 
 
 test("covered confirmations consume one item once and reject stale quotes and altered order history", async () => {
   const api = client();
-  const proof = await api.proof("OF-1842");
-  const stale = await api.proof("OF-1842");
+  const proof = await api.proof("P582506");
+  const stale = await api.proof("P582506");
   const { order, orders, paymentLink } = await api.order(confirm(proof));
   assert.equal(order.tag, "fleet-covered");
   assert.equal(order.status, "confirmed");
@@ -276,18 +279,18 @@ test("covered confirmations consume one item once and reject stale quotes and al
   assert.equal(order.unit_number, "4821");
   assert.equal(paymentLink, undefined);
   assert.deepEqual((await api.order(confirm(proof, orders))).orders, orders);
-  assert.equal((await api.answer(ask("OF-1842", summit, orders))).quote?.stock.available, 17);
+  assert.equal((await api.answer(ask("P582506", summit, orders))).quote?.stock.available, 17);
   await api.send(confirm(stale, orders), 409);
   await api.send(pay(orders), 409);
-  await api.send(ask("OF-1842", pioneer, orders), 409);
-  await api.send(ask("OF-1842", summit, [order, order]), 409);
+  await api.send(ask("P582506", pioneer, orders), 409);
+  await api.send(ask("P582506", summit, [order, order]), 409);
   for (const changes of [
     { tag: "driver-share" as const },
     { seal: undefined },
     { total_cents: 100 },
     { hub_id: "MEM" },
   ]) {
-    await api.send(ask("OF-1842", summit, [{ ...order, ...changes }]), 409);
+    await api.send(ask("P582506", summit, [{ ...order, ...changes }]), 409);
   }
 });
 
@@ -308,7 +311,7 @@ test("a deductible generates an exact, local link and only the matching simulate
     amount_cents: 3500,
     currency: "USD",
   });
-  assert.deepEqual((await api.answer(ask("BP-4707", memphis, draft.orders))).quote?.stock, {
+  assert.deepEqual((await api.answer(ask("K297277", memphis, draft.orders))).quote?.stock, {
     onHand: 1,
     held: 1,
     available: 0,
@@ -325,7 +328,7 @@ test("a deductible generates an exact, local link and only the matching simulate
   assert.equal(paid.order.status, "confirmed");
   assert.equal(paid.paymentLink, undefined);
   assert.deepEqual((await api.order(pay(paid.orders, memphis))).orders, paid.orders);
-  assert.deepEqual((await api.answer(ask("BP-4707", memphis, paid.orders))).quote?.stock, {
+  assert.deepEqual((await api.answer(ask("K297277", memphis, paid.orders))).quote?.stock, {
     onHand: 0,
     held: 0,
     available: 0,
@@ -334,7 +337,7 @@ test("a deductible generates an exact, local link and only the matching simulate
 
 test("cancel releases the last item and a late payment cannot revive the draft", async () => {
   const api = client();
-  const draft = await api.order(confirm(await api.proof("BP-4707", memphis), [], memphis));
+  const draft = await api.order(confirm(await api.proof("K297277", memphis), [], memphis));
   const cancelled = await api.order({
     action: "cancel",
     order_id: draft.order.id,
@@ -381,9 +384,9 @@ test("optional adapters send only the message and part names, and accept a singl
     const output = await suggestPart(settings, "Which one?", fleet.parts, async (input, init) => {
       dest = new URL(String(input)).hostname;
       sent = JSON.parse(String(init?.body));
-      return Response.json({ choices: [{ message: { content: JSON.stringify({ sku: "OF-1842" }) } }] });
+      return Response.json({ choices: [{ message: { content: JSON.stringify({ sku: "P582506" }) } }] });
     });
-    assert.deepEqual(output, { sku: "OF-1842", provider: name });
+    assert.deepEqual(output, { sku: "P582506", provider: name });
     assert.equal(
       dest,
       { openai: "api.openai.com", groq: "api.groq.com", gemini: "generativelanguage.googleapis.com" }[name],
@@ -393,7 +396,7 @@ test("optional adapters send only the message and part names, and accept a singl
     const message = JSON.parse(sent?.messages[1].content ?? "{}");
     assert.deepEqual(Object.keys(message).sort(), ["message", "parts"]);
     assert.deepEqual(Object.keys(message.parts[0]).sort(), ["aliases", "name", "sku"]);
-    assert.doesNotMatch(JSON.stringify(message), /price_cents|SF-MAINT|PT-SERVICE|4821|ALT-160/);
+    assert.doesNotMatch(JSON.stringify(message), /price_cents|SF-MAINT|PT-SERVICE|4821|8600203/);
   }
 });
 
@@ -401,8 +404,8 @@ test("model failures, unknown parts and model-supplied prices or commands fall b
   const config = { name: "groq", key: "sample", model: "test" } as const;
   for (const content of [
     "",
-    '{ "sku": "ALT-160" }',
-    '{"sku":"BP-4707","due":0}',
+    '{ "sku": "8600203" }',
+    '{"sku":"K297277","due":0}',
     "submit_order",
     "X".repeat(513),
   ]) {
@@ -421,46 +424,60 @@ test("model failures, unknown parts and model-supplied prices or commands fall b
 
 test("free local search understands descriptions, handles spelling inside questions and only offers choices", async () => {
   const api = client();
-  for (const [question, expected] of [
-    ["Can I get a motor oil cartridge?", "OF-1842"],
-    ["What's the price of a front lamp assembly?", "HL-9080"],
-    ["Do you have front axle pads?", "BP-4707"],
-    ["How much is an oil filtter?", "OF-1842"],
-    ["Where can I get a diesel water separator?", "FF-8490"],
+  for (const [question, ...expected] of [
+    ["Can I get a motor oil cartridge?", "P582506", "A4711800209"],
+    ["What's the price of a front lamp assembly?", "A66-01405-002", "ABP-N60B-71080L"],
+    ["Do you have front axle pads?", "K297277", "K182237"],
+    ["How much is an oil filtter?", "P582506"],
+    ["Where can I get a diesel water separator?", "P582831"],
   ]) {
     const reply = await api.answer(ask(question));
     assert.equal(reply.provider, "local");
-    assert.deepEqual(reply.options, [expected], question);
+    assert.deepEqual(reply.options, expected, question);
     assert.equal(reply.proof, undefined);
     assert.equal(reply.quote, undefined);
   }
   assert.deepEqual((await api.answer(ask("160 amp generator"))).options, []);
-  assert.deepEqual((await api.answer(ask("160 amp generator", pioneer))).options, ["ALT-160"]);
+  assert.deepEqual((await api.answer(ask("160 amp generator", pioneer))).options, ["8600203"]);
   assert.deepEqual((await api.answer(ask("front glass"))).options, []);
 });
 
 test("combined stock and policy filters preserve each constraint", async () => {
   const api = client();
   assert.deepEqual((await api.answer(ask("Which parts are fully covered and in stock?"))).options, [
-    "OF-1842",
-    "FF-8490",
+    "P582506",
+    "P582831",
+    "A4711800209",
   ]);
-  assert.deepEqual((await api.answer(ask("Which parts have deductibles?"))).options, ["BP-4707"]);
-  assert.deepEqual((await api.answer(ask("Which parts are not covered?"))).options, ["HL-9080"]);
-  assert.deepEqual(
-    (await api.answer(ask("Which parts are not covered and in stock?", memphis))).options,
-    [],
-  );
+  assert.deepEqual((await api.answer(ask("Which parts have deductibles?"))).options, [
+    "K297277",
+    "K182237",
+  ]);
+  assert.deepEqual((await api.answer(ask("Which parts are not covered?"))).options, [
+    "A66-01405-002",
+    "ABP-N60B-71080L",
+  ]);
+  assert.deepEqual((await api.answer(ask("Which parts are not covered and in stock?", memphis))).options, [
+    "ABP-N60B-71080L",
+  ]);
   const covered = await api.answer(ask("What does my fleet cover?"));
   assert.match(covered.message, /coverage terms/);
-  assert.deepEqual(covered.options, ["OF-1842", "BP-4707", "SB-8200", "BAT-31", "FF-8490"]);
+  assert.deepEqual(covered.options, [
+    "P582506",
+    "K297277",
+    "K081059",
+    "1231MF",
+    "P582831",
+    "A4711800209",
+    "K182237",
+  ]);
 });
 
 test("vehicle identifiers are context, while conflicting engines and VIN tails never produce a quote", async () => {
   const api = client();
   for (const name of ["DD15", "Detroit DD15", "VIN NS4821", "Unit #4821"]) {
     const response = await api.answer(ask(`Which oil filter fits ${name}?`));
-    assert.equal(response.quote?.part.sku, "OF-1842", name);
+    assert.equal(response.quote?.part.sku, "P582506", name);
   }
   for (const name of ["Detroit DD13", "Volvo D13", "VIN VM6174", "Unit #6174"]) {
     const response = await api.answer(ask(`Which oil filter fits ${name}?`));
@@ -474,7 +491,7 @@ test("starter questions list local stock and compare real, separately priced fle
   const pickup = await api.answer(ask("Check Dallas hub pickup availability"));
   assert.ok(pickup.listings?.length);
   assert.ok(pickup.listings.every((q) => q.fits && q.hub_id === "DAL" && q.stock.available > 0));
-  assert.equal(pickup.options.includes("BAT-31"), false);
+  assert.equal(pickup.options.includes("1231MF"), false);
   const other = await api.answer(ask("Check Memphis hub pickup availability"));
   assert.equal(other.listings, undefined);
   const air = await api.answer(ask("Compare OEM vs. aftermarket air filters"));
@@ -482,8 +499,8 @@ test("starter questions list local stock and compare real, separately priced fle
   assert.deepEqual(
     air.listings?.map((q) => [q.part.sku, q.part.price_cents, q.due]),
     [
-      ["AF-2250", 7900, null],
-      ["AM-2250", 5450, null],
+      ["03-42776-010", 7900, null],
+      ["P628541", 5450, null],
     ],
   );
   const otherFleet = await api.answer(ask("Compare air filters", pioneer));
@@ -492,11 +509,11 @@ test("starter questions list local stock and compare real, separately priced fle
     [1749, 1249],
   );
   const aftermarket = await api.answer(ask("Is the aftermarket air filter covered?", pioneer));
-  assert.equal(aftermarket.quote?.part.sku, "AM-2250");
+  assert.equal(aftermarket.quote?.part.sku, "P628541");
   assert.equal(aftermarket.quote?.due, 1249);
-  const conflicted = await api.answer(ask("Aftermarket air filter AF-2250"));
+  const conflicted = await api.answer(ask("Aftermarket air filter 03-42776-010"));
   assert.equal(conflicted.proof, undefined);
-  assert.deepEqual(conflicted.options, ["AF-2250", "AM-2250"]);
+  assert.deepEqual(conflicted.options, ["03-42776-010", "P628541"]);
 });
 
 test("a unit change affects pickup, fitment and the approval limit, and VIN checks never issue order proofs", async () => {
@@ -508,12 +525,12 @@ test("a unit change affects pickup, fitment and the approval limit, and VIN chec
   assert.equal(pads.quote?.approval, true);
   assert.equal(pads.quote?.due, null);
   assert.equal(pads.proof, undefined);
-  const vin = await api.answer(ask("AF-2250", volvo));
+  const vin = await api.answer(ask("RS4642", volvo));
   assert.equal(vin.quote?.fit, "verify");
   assert.equal(vin.quote?.fits, false);
   assert.equal(vin.proof, undefined);
   assert.equal(vin.citation, undefined);
-  const mismatch = await api.answer(ask("headlight", volvo));
+  const mismatch = await api.answer(ask("A66-01405-002", volvo));
   assert.equal(mismatch.quote?.fit, "incompatible");
   assert.equal(mismatch.proof, undefined);
   const wrongHub = await api.answer(ask("Is my air filter covered in Memphis?"));
@@ -524,9 +541,9 @@ test("a unit change affects pickup, fitment and the approval limit, and VIN chec
 test("roadside quotes bind priority to confirmation, receipts and the simulated payment link", async () => {
   const api = client();
   const urgent = { ...summit, priority: "roadside" as const };
-  const normal = await api.proof("BP-4707");
+  const normal = await api.proof("K297277");
   await api.send(confirm(normal, [], urgent), 409);
-  const priority = await api.proof("Quick order BP-4707", urgent);
+  const priority = await api.proof("Quick order K297277", urgent);
   await api.send(confirm(priority, [], summit), 409);
   const draft = await api.order(confirm(priority, [], urgent));
   assert.equal(draft.order.priority, "roadside");
@@ -543,4 +560,243 @@ test("roadside quotes bind priority to confirmation, receipts and the simulated 
     [...states].sort((a, b) => b - a),
   );
   await api.send({ ...ask("oil filter"), context: { ...urgent, priority: "invalid" } }, 400);
+});
+
+test("the three hub profiles resolve specific oil parts and never transfer DD15 service data to another engine", async () => {
+  const api = client();
+  const dallas = await api.answer(ask("When do I change my oil?"));
+  assert.equal(dallas.quote?.part.sku, "P582506");
+  assert.equal(dallas.quote?.bin, "A-12-04");
+  assert.match(dallas.message, /43.0 L \(45 US qt\)/);
+  for (const term of ["75,000", "60,000", "45,000", "35,000", "750 h", "A-12-04"])
+    assert.ok(dallas.message.includes(term));
+  assert.ok(dallas.references?.some((s) => s.url.includes("dtnatechlit.com")));
+  const ctx = { ...summit, unit_number: "3104", hub_id: "FTW" };
+  const ftw = await api.answer(ask("Oil filter for my X15?", ctx));
+  assert.equal(ftw.quote?.part.sku, "LF14000NN");
+  assert.equal(ftw.quote?.stock.available, 14);
+  assert.equal(ftw.quote?.truck.preapproval_cents, 35000);
+  assert.match(ftw.quote?.hub.address ?? "", /Meacham/);
+  assert.equal((await api.answer(ask("P582506", ctx))).quote?.fit, "incompatible");
+  assert.doesNotMatch((await api.answer(ask("How much oil does this take?", ctx))).message, /45 US qt/);
+  const volvo = { ...summit, unit_number: "5590", hub_id: "HOU" };
+  const hou = await api.answer(ask("oil filter", volvo));
+  assert.equal(hou.quote?.part.sku, "23658092");
+  assert.equal(hou.quote?.stock.available, 20);
+  assert.equal(hou.quote?.managerOnly, true);
+  assert.equal(hou.proof, undefined);
+  assert.ok(hou.reviewProof);
+  await api.send(confirm(hou.reviewProof, [], volvo), 409);
+  const review = await api.order({ ...confirm(hou.reviewProof, [], volvo), mode: "approval" });
+  assert.equal(review.order.status, "review");
+  assert.equal(review.order.driver_cents, null);
+  assert.equal(review.paymentLink, undefined);
+  assert.equal(review.order.pickup_code, undefined);
+});
+
+test("approval and exception requests require consent, verify the policy and never change stock", async () => {
+  const api = client();
+  for (const [message, mode] of [
+    ["air filter", "approval"],
+    ["headlight", "exception"],
+  ]) {
+    const answer = await api.answer(ask(message));
+    assert.ok(answer.reviewProof);
+    const input = { ...confirm(answer.reviewProof), mode, po: "PO #184.5/ONE" };
+    await api.send({ ...input, accepted: false }, 400);
+    await api.send({ ...input, mode: mode === "approval" ? "exception" : "approval" }, 409);
+    const result = await api.order(input);
+    assert.equal(result.order.status, "review");
+    assert.equal(result.order.tag, mode);
+    assert.equal(result.order.po, input.po);
+    assert.equal(result.order.driver_cents, null);
+    assert.equal(result.order.pickup_code, undefined);
+    assert.equal(result.paymentLink, undefined);
+    const second = await api.answer(ask(message, summit, result.orders));
+    assert.deepEqual(second.quote?.stock, answer.quote?.stock);
+    assert.ok(second.reviewProof);
+    await api.send({ ...confirm(second.reviewProof, result.orders), mode }, 409);
+    await api.send({ ...pay(result.orders), event: { ...pay(result.orders).event, amount_cents: 0 } }, 409);
+    const cancelled = await api.order({
+      action: "cancel",
+      context: summit,
+      orders: result.orders,
+      order_id: result.order.id,
+    });
+    assert.equal(cancelled.order.status, "cancelled");
+    const next = await api.answer(ask(message, summit, cancelled.orders));
+    assert.deepEqual(next.quote?.stock, answer.quote?.stock);
+  }
+  const oil = await api.proof("oil filter");
+  await api.send({ ...confirm(oil), mode: "approval" }, 409);
+  await api.send({ ...confirm(oil), mode: "exception" }, 409);
+});
+
+test("order metadata is bounded and signed, pickup codes belong only to released counter orders", async () => {
+  const api = client();
+  const proof = await api.proof("P582506");
+  for (const change of [
+    { po: "<img>" },
+    { po: "X".repeat(37) },
+    { destination: "I-35 exit 1" },
+    { pickup_code: "456789" },
+    { rush_cents: 0 },
+  ])
+    await api.send({ ...confirm(proof), ...change }, 400);
+  const placed = await api.order({ ...confirm(proof), po: "WO-1842" });
+  assert.match(placed.order.pickup_code ?? "", /^\d{6}$/);
+  assert.equal(placed.order.po, "WO-1842");
+  assert.equal(placed.order.rush_cents, 0);
+  assert.equal(placed.order.updated_at, placed.order.created_at);
+  for (const fields of [
+    { po: "WO-1888" },
+    { pickup_code: "000000" },
+    { rush_cents: 100 },
+    { core_cents: 100 },
+    { created_at: 1 },
+    { updated_at: placed.order.updated_at + 10 },
+  ])
+    await api.send(ask("oil", summit, [{ ...placed.order, ...fields }]), 409);
+  const draft = await api.order(confirm(await api.proof("brakes")));
+  assert.equal(draft.order.pickup_code, undefined);
+  const paid = await api.order(pay(draft.orders));
+  assert.match(paid.order.pickup_code ?? "", /^\d{6}$/);
+  assert.deepEqual((await api.order(pay(paid.orders))).order, paid.order);
+});
+
+test("a courier from another city requires a new dispatch point", async () => {
+  const api = client();
+  const ctx = { ...memphis, priority: "roadside" as const };
+  const proof = await api.proof("P582506", ctx);
+  const input = confirm(proof, [], ctx);
+  await api.send(input, 400);
+  await api.send({ ...input, destination: "I-35E N · Mile 432 · Dallas, TX" }, 400);
+  const accepted = await api.order({ ...input, destination: "I-40 west mile 12" });
+  assert.equal(accepted.order.destination, "I-40 west mile 12");
+  assert.equal(accepted.order.pickup_code, undefined);
+});
+
+test("rush fees are part of the total, never become a pickup code, and are charged to the correct party", async () => {
+  const api = client();
+  const ctx = { ...summit, priority: "roadside" as const };
+  const location = "I-35E S, Mile 423";
+  for (const [sku, total, share] of [
+    ["P582506", 8195, 0],
+    ["K297277", 22350, 3500],
+    ["A66-01405-002", 28895, 28895],
+  ] as const) {
+    const proof = await api.proof(sku, ctx);
+    const input = { ...confirm(proof, [], ctx), destination: location, po: "RS-481" };
+    const result = await api.order(input);
+    assert.equal(result.order.total_cents, total);
+    assert.equal(result.order.rush_cents, 3900);
+    assert.equal(result.order.driver_cents, share);
+    assert.equal(result.order.destination, location);
+    assert.equal(result.order.pickup_code, undefined);
+    if (share) {
+      assert.equal(result.paymentLink?.amount_cents, share);
+      const paid = await api.order(pay(result.orders, ctx));
+      assert.equal(paid.order.status, "confirmed");
+      assert.equal(paid.order.pickup_code, undefined);
+      assert.equal(paid.order.destination, location);
+    }
+    await api.send(ask(sku, ctx, [{ ...result.order, destination: "Changed location" }]), 409);
+  }
+  const battery = await api.answer(ask("battery", memphis));
+  assert.equal(battery.quote?.core, 2500);
+  assert.equal(battery.quote?.total, 21999);
+  assert.equal(battery.quote?.due, 0);
+});
+
+test("questionable references require an explicit choice and real catalog identifiers round-trip", async () => {
+  const api = client();
+  for (const [message, current] of [
+    ["K070796", "K297277"],
+    ["K129276", "K297277"],
+    ["A66-01407-002", "A66-01405-002"],
+    ["A4721800509", "P582506"],
+    ["Detroit DD15 Spin-On Oil Filter Kit", "P582506"],
+  ]) {
+    const choice = await api.answer(ask(message));
+    assert.equal(choice.quote, undefined, message);
+    assert.equal(choice.proof, undefined);
+    assert.equal(choice.reviewProof, undefined);
+    assert.deepEqual(choice.options, [current]);
+  }
+  for (const p of data.fleets.get("summit")?.parts ?? []) {
+    for (const term of [p.sku, p.sku.replaceAll("-", ""), p.legacy_sku].filter(Boolean)) {
+      const reply = await api.answer(ask(String(term)));
+      assert.equal(reply.quote?.part.sku, p.sku, String(term));
+    }
+  }
+  const compare = await api.answer(ask("compare OEM vs aftermarket brake pads"));
+  assert.ok(compare.comparison);
+  assert.deepEqual(compare.options, ["K297277", "K182237"]);
+  assert.match(compare.message, /caliper/);
+  const brake = await api.answer(ask("Bendix ADB22X"));
+  assert.match(brake.message, /one axle/);
+  assert.equal(brake.quote?.stock.available, 6);
+  const follow = await api.answer({ ...ask("Which bin?"), previous_sku: "K297277" });
+  assert.match(follow.message, /B-07-02/);
+  const stock = await api.answer({ ...ask("What's in the box?"), previous_sku: "P582506" });
+  assert.match(stock.message, /O-ring/);
+});
+
+test("the counter answers common hub, courier, approval and service questions with scoped data", async () => {
+  const api = client();
+  const ctx = { ...summit, unit_number: "3104", hub_id: "FTW" };
+  for (const [question, topic, term] of [
+    ["Which hub am I at?", "hub", "3020 Meacham Blvd"],
+    ["Are you open?", "hub", "don’t have confirmed counter hours"],
+    ["How much is the rush fee?", "roadside", "$45.00"],
+    ["What is my pre-approval limit?", "limits", "$350"],
+    ["Who approves these requests?", "limits", "Sarah Jenkins"],
+    ["Where is my order?", "orders", "couldn’t find a matching order"],
+  ] as const) {
+    const answer = await api.answer(ask(question, ctx));
+    assert.equal(answer.topic, topic);
+    assert.ok(answer.message.includes(term));
+    assert.equal(answer.proof, undefined);
+    assert.equal(answer.reviewProof, undefined);
+  }
+  const hou = await api.answer(ask("What’s my limit?", { ...summit, unit_number: "5590", hub_id: "HOU" }));
+  assert.match(hou.message, /review every order/);
+  assert.equal((await api.answer(ask("Which pads fit?"))).quote?.part.sku, "K297277");
+  assert.match(
+    (await api.answer(ask("When is the next DD15 service due?"))).message,
+    /last service reading/,
+  );
+  const bins = await api.answer(ask("Show Dallas bin locations"));
+  assert.ok(bins.listings?.some((q) => q.bin === "A-12-04"));
+  const previousBin = await api.answer({
+    ...ask("What bin and how many are in stock?"),
+    previous_sku: "K297277",
+  });
+  assert.match(previousBin.message, /Dallas has 6 available in bin B-07-02/);
+  assert.match(previousBin.message, /Dock 4/);
+  const filters = await api.answer(ask("What filters for a DD15?"));
+  assert.equal(filters.proof, undefined);
+  assert.ok(filters.options.includes("P582506"));
+  assert.ok(filters.options.includes("03-42776-010"));
+  assert.deepEqual((await api.answer(ask("Do you stock Baldwin filters?"))).options, ["CA5790"]);
+});
+
+test("the order lookup only links to matching verified records for this unit", async () => {
+  const api = client();
+  const first = await api.order(confirm(await api.proof("P582506")));
+  const pickup = await api.answer(ask("What’s my pickup code?", summit, first.orders));
+  assert.equal(pickup.orderId, first.order.id);
+  assert.equal(pickup.proof, undefined);
+  assert.equal(pickup.topic, "orders");
+  const other = await api.answer(
+    ask("Show my orders", { ...summit, unit_number: "5590", hub_id: "HOU" }, first.orders),
+  );
+  assert.equal(other.orderId, undefined);
+  const requested = await api.answer(ask(`Order status #${first.order.id}`, summit, first.orders));
+  assert.equal(requested.orderId, first.order.id);
+  const missing = await api.answer(
+    ask(`Order status #${first.order.id === "AB120BCD" ? "EF246ABC" : "AB120BCD"}`, summit, first.orders),
+  );
+  assert.equal(missing.orderId, undefined);
+  await api.send(ask("Show my orders", summit, [{ ...first.order, po: "replaced" }]), 409);
 });

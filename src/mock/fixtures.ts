@@ -72,20 +72,36 @@ export function readFixtures(rawCatalog: unknown, rawCompanies: unknown, documen
     if (trucks.some((truck) => !hub_ids.includes(truck.home_hub))) {
       throw new Error("Unit home hub must belong to the fleet");
     }
+    requireUnique(
+      trucks.map((truck) => truck.vin),
+      "fleet VIN",
+    );
+    if (trucks.some((truck) => !truck.vin.endsWith(truck.vin_tail))) {
+      throw new Error("Invalid VIN suffix");
+    }
     const parts = company.catalog.map((listing) => {
       const part = catalog.parts.find((p) => p.sku === listing.sku);
       if (!part) throw new Error(`Unknown fleet SKU ${listing.sku}`);
       const stock: Record<string, number> = {};
+      const bins: Record<string, string> = {};
       for (const id of hub_ids) {
         if (part.stock[id] === undefined) throw new Error(`Missing stock for ${part.sku} at ${id}`);
+        if (!part.bins[id]) throw new Error(`Missing bin for ${part.sku} at ${id}`);
         stock[id] = part.stock[id];
+        bins[id] = part.bins[id];
       }
-      return { ...part, stock, price_cents: listing.price_cents ?? part.price_cents };
+      return { ...part, stock, bins, price_cents: listing.price_cents ?? part.price_cents };
     });
 
     const option = { company_id, name, trucks, hubs };
     directory.push(option);
-    fleets.set(company_id, { ...option, parts, policy, currency: catalog.currency });
+    fleets.set(company_id, {
+      ...option,
+      parts,
+      policy,
+      manager: company.manager,
+      currency: catalog.currency,
+    });
   }
 
   return { directory, fleets };

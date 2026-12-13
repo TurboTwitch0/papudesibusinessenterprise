@@ -1,7 +1,7 @@
 {
   "name": "OrbitTrucks",
   "short_name": "OrbitTrucks",
-  "description": "Fleet parts, pickup inventory and driver coverage in one demo.",
+  "description": "Check fitment, compare fleet coverage and simulate counter pickup or roadside delivery.",
   "display": "standalone",
   "scope": "/",
   "start_url": "/",

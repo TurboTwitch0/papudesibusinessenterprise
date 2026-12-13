@@ -1,12 +1,12 @@
 # OrbitTrucks
 
-**[Open the demo](https://orbittrucks.vercel.app/)** · [How the assistant works](docs/architecture.md) · [Chat API and policy sources](docs/chat.md)
+**[Open OrbitTrucks](https://orbittrucks.vercel.app/)** · [Parts references](docs/catalog.md) · [Architecture](docs/architecture.md) · [Chat API and policy sources](docs/chat.md)
 
-Try a truck parts quote, check a sample fleet policy, and simulate an order with a mobile-first driver assistant. The Next.js App Router project includes the sample data, fonts, and artwork. It needs **no account, API key, subscription, domain, or payment card**.
+OrbitTrucks is a mobile-first fleet parts counter. Choose a truck, check its parts against the fleet build, compare sourcing options and review your share before placing a simulated order. This Phase 2 release includes the parts data, policy documents, scanner and imagery. It needs **no account, API key, subscription, domain or payment card**.
 
-This Phase 2 release checks the selected fleet’s catalog and a reviewed policy before quoting. It runs locally with deterministic tools and text search. Remote AI is off by default. All in-app data is fictional. Use the demo while parked. Do not rely on sample fitment, inventory, or policies for real maintenance decisions.
+The assistant uses local catalog tools, document retrieval and reviewed service notes. The [reference guide](docs/catalog.md) distinguishes published information from sample data. Companies, trucks, VINs, policies, locations, availability, prices, coverage and service terms are illustrative. Use while parked. Verify the VIN, installed components and manufacturer guidance independently before any repair. There is no live ordering, dispatch, approval, GPS tracking or payment processing.
 
-[Phone view](docs/mobile.png) · [Example quote](docs/quote.png) · [Desktop view](docs/desktop.png) · [Night mode](docs/night.png)
+[Mobile](docs/mobile.png) · [Part quote](docs/quote.png) · [Quick Order](docs/order.png) · [My orders](docs/history.png) · [Desktop](docs/desktop.png) · [Night mode](docs/night.png)
 
 ## Start locally
 
@@ -27,42 +27,44 @@ Open [http://localhost:3000](http://localhost:3000). If that port is occupied, u
 
 The [environment template](.env.example) enables local data. All provider credentials are blank. Missing `USE_MOCK_DATA` defaults to the demo. An explicit value other than `true` shows an off screen. No setting in this build can place a real order or charge a card.
 
-## Try a quote in under a minute
+## Try a fleet order
 
-The default selection is Summit Freight, unit **#4821**, a 2023 Freightliner Cascadia with a Detroit DD15 and Dallas pickup. Switch on **Night mode** in the header for a darker display. The app remembers this preference on your device.
+The default is Summit Freight unit **#4821**, a 2023 Freightliner Cascadia with a Detroit DD15. Select the city in the truck banner or **Dallas Hub · Live** to see local sync status and pickup instructions. Live refers to simulated inventory changes across tabs in this browser.
 
-1. On **Brake pads**, select **Quick Order** for a quote, or **Ask Assistant** to edit a question before sending. Check the $184.50 total, $149.50 fleet contribution, and $35.00 driver share. Ask `Is it covered?` to see the policy title and section.
-2. Choose **Add to Order** to save the item without a hold. In **My orders**, choose **Review order** for a fresh quote. **Confirm order** starts simulated checkout and holds one item. Select **Simulate payment of $35.00** to complete it. Cancelling a draft releases the hold.
-3. Start a **New chat** with the pencil button. Select **Oil filter**. Confirming the $0.00 driver share produces a fleet-covered order with no checkout.
-4. Select the truck name and switch to **Pioneer Transport**. Look up `OF-1842` again. This fleet pays a different catalog price and applies a $12.00 deductible. Its history is separate.
+1. Select **Quick Order** on the Donaldson oil filter. Check the VIN, part, bin and Dallas address. Enter a sample work order such as `WO-4821-17`. **Place order** confirms a fully covered $42.95 pickup with a six-digit code. Open the invoice from **My orders** and choose **Print invoice**.
+2. Select **Ask Assistant** on the Bendix pads. The $184.50 quote shows a $35 deductible and $149.50 fleet share. **Order recommended part** opens review. **Continue to payment** holds one set. Simulate the exact $35 payment or cancel to release the hold. **Add to Order** saves an item for later review without a hold.
+3. Switch on **Roadside**. The drawer changes to a courier estimate and an editable sample GPS or mile marker. Dallas adds $39. Fleet-covered parts include this fee in the fleet share. For an excluded lamp the driver would pay $288.95 in all. Courier orders show a destination and ETA instead of a pickup code. If you switch to another hub, enter a stop in that area.
+4. On the primary air filter choose **Submit for Manager Approval**. The order history names Sarah Jenkins and shows the pending review. The headlight offers **Request Policy Exception** and **Pay Out-of-Pocket**. Requests reserve no stock and send no messages. You can withdraw them from the request summary.
 
-### Explore the driver dashboard
+### Change the active truck
 
-- **Change trucks** by selecting the vehicle name. Choose Summit unit **#6174** to switch to a Volvo D13 and Memphis pickup. The oil filter no longer fits, the OEM air filter requires a VIN check, and the brake pads require manager approval because the fleet share exceeds $125. Select another hub to override the default.
-- **Roadside** prioritizes eligible same-day pickup. Compare sample preparation times in the quote. The estimate excludes travel time. A different hub requires a new quote. The switch does not dispatch help, notify anyone or override fleet rules.
-- **Starter questions** check the active unit’s brake pads, local stock, filter choices and headlight coverage. Try **Compare air filters** to compare two independently priced parts. The aftermarket option in Dallas costs $24.50 less before fleet coverage.
-- **Browse all parts** or use the grid icon inside the input to filter the catalog by SKU, name, alias, fit and stock. On a phone, swipe the popular parts or use the arrows.
-- **Scan a part** with the camera icon. Try a photo of a printed `BP-4707` label, confirm the suggested SKU, then send the editable question. Label recognition runs in your browser. A photo stays on that device. For a damaged part with no readable label, use the photo as a reference and select a part manually. The scanner cannot diagnose damage or verify a VIN.
-- **My orders** counts saved items, simulated approval or VIN requests, pending drafts and confirmed orders in this fleet. Remove a saved item or withdraw a review request to clear it. Review requests stay in this tab and never contact a manager.
+Select the truck name to preview the engine, VIN suffix, hub address and policy. **Use this truck** loads the unit’s home hub unless you select a different one. A changed context clears chat. Saved items and history keep their original truck and hub.
 
-Try `Which parts are fully covered and in stock?`, or ask `What about Memphis?` after a Dallas quote. The assistant shows other pickup locations and waits for you to choose before switching. Try `front axle pads`, `oil filtter` or `filter` for suggestions.
+| Summit unit | Powertrain and home hub | What changes |
+| --- | --- | --- |
+| #4821 · 2023 Freightliner Cascadia | Detroit DD15 · Dallas | $500 pre-approval limit. 18 P582506 filters initially |
+| #3104 · 2021 Kenworth T680 | Cummins X15 · Fort Worth | $350 limit. 14 LF14000NN filters. The Cascadia lamp is incompatible |
+| #5590 · 2024 Volvo VNL 860 | Volvo D13 · Houston | All orders require a manager. 20 Volvo 23658092 filters |
+| #6174 · 2021 Volvo VNL 760 | Volvo D13 · Memphis | $125 limit. The last ADB22X set needs review. Check the air filter VIN before ordering |
 
-Only the active quote’s confirmation button creates a sample order. A quote lasts ten minutes. **Refresh quote** checks the current price and stock again. Typed consent, a suggested part and a model response can never submit an order.
+Switch the company to **Pioneer Transport** to compare another contract and an independent inventory history. The same P582506 filter on Pioneer’s Cascadia has a $12 deductible.
 
-### Additional test cases
+### Ask the parts counter
 
-| Input at the default truck | Expected result |
-| --- | --- |
-| `OF-1842` | $42.95 total, $0.00 due, 18 initially available |
-| `BP-4707` | $35.00 deductible, 6 initially available |
-| `AF-2250` and `AM-2250` | $79.00 OEM and $54.50 aftermarket air filters. Both need manager review at Summit |
-| `HL-9080` | Driver pays the full $249.95 |
-| `SB-8200` | Fleet covers 80%, driver pays $12.88 |
-| `BAT-31` | Dallas has none. Switch the pickup hub to Memphis to see five |
-| `ALT-160` | Absent from Summit’s catalog. Available to Pioneer |
-| `OF-1842` on Summit unit #6174 | Incompatible truck, no order button |
+- Try `How much oil does my DD15 take?`, `Which Bendix pads fit this truck?`, `What bin are they in?` or `What's in the box?`. The most recent quoted SKU supplies context for follow-ups. Select **New chat** to clear it.
+- The four prompts cover fit, local pickup, air filter comparison and lamp coverage. On #4821, `03-42776-010` costs $79 and `P628541` costs $54.50. Both require approval. Select a product image or name for warranty, kit contents, core charges and sourcing options.
+- Ask `What is my pre-approval limit?` or `Where do I pick up?` for unit-specific details. `Show my orders` links to the latest order for that truck. `What's my pickup code?` retrieves its most recent approved counter pickup.
+- Use **Browse all parts** or the grid button to filter by SKU, OEM number, name, fit and stock. The assistant asks for an explicit choice when a reference was retired or could be misleading. Incompatible and VIN-check items cannot proceed to payment.
+- Use the camera icon with a printed SKU like `K297277`. Text recognition runs on this device. Confirm the match or choose a part manually if the label is unreadable. A thumbnail stays in the current chat. No image enters the API or browser storage. A damaged part photo can help the driver choose the item. The scanner cannot diagnose damage.
+- Quotes expire after ten minutes. Refresh to get current terms. Neither typed consent nor a suggestion submits an order. The confirmation action in the order drawer is required.
 
-**Reset** by opening the **JD** profile and choosing **Reset local demo** → **Reset this fleet**. Orders and stock changes normally survive a refresh in this tab through `sessionStorage`. They are isolated by fleet and disappear when you close the tab. A same-origin session cookie binds signed quotes and history to the demo session. If cookies are cleared or the deployment has changed, reset the sample fleet to get fresh quotes. A checkout link reopens its pending order only in a tab with the matching history. Chat messages stay in memory while the conversation is open.
+### History, privacy and reset
+
+**My orders** counts saved items, VIN checks, requests, drafts and confirmed orders in the active fleet. Search by PO, order ID, pickup code, unit, name or SKU, or filter by status. Prices use USD and order times use the hub’s time zone. **Night mode** saves the display preference.
+
+Simulated records use fleet-specific `localStorage` on this browser and origin. Signed orders and holds survive refreshes and tab closure. When storage is blocked, a warning indicates that changes only last in the current page. The same-origin cookie and signing key are required to verify an active history. A checkout URL works only with its matching local record.
+
+Open **JD → Archive current session** to keep a read-only history and start with fresh stock. This also recovers from cleared cookies or a signing key rotation. **JD → Reset Demo Data → Reset this fleet** clears the selected fleet’s saved items, requests, orders and archives. Use only fictional POs and locations. Data is visible to anyone using that browser profile.
 
 ## Project map
 
@@ -92,6 +94,7 @@ orbittrucks/
 │   ├── agent/
 │   │   ├── contracts.ts       Strict request schemas and response types
 │   │   ├── handler.ts         Request limits and server-side context checks
+│   │   ├── expert.ts          Service guidance, sources and cost comparisons
 │   │   ├── intent.ts          Intent, context conflicts and follow-ups
 │   │   ├── suggestions.ts     Local text matching against allowed part descriptions
 │   │   ├── provider.ts        System prompt and optional model adapters
@@ -100,6 +103,8 @@ orbittrucks/
 │   │   └── orchestrator.ts    Quote, confirmation, cancellation and settlement
 │   ├── components/            Chat, catalog, dialogs, API client and receipts
 │   └── mock/
+│       ├── catalog.ts         OEM, fitment, code and sourcing resolution
+│       ├── records.ts         PO, location and signed record schemas
 │       ├── schema.ts          Zod schemas and TypeScript types
 │       ├── data.ts            Server-only imports of allowed JSON files
 │       ├── fixtures.ts        Reference checks and fleet selection
@@ -107,7 +112,7 @@ orbittrucks/
 │       ├── worklist.ts        Fleet-scoped saved quotes and simulated review requests
 │       ├── label.ts           Match printed codes to catalog SKUs
 │       ├── simulation.ts      Sample quotes, holds, orders and payment events
-│       └── session.ts         Per-tab demo history and replay
+│       └── session.ts         Local history and replay validation
 ├── tests/
 │   ├── agent.test.ts          HTTP boundaries, provider stubs and order safeguards
 │   ├── documents.test.ts      Policy compilation and conflicting source checks
@@ -117,6 +122,7 @@ orbittrucks/
 ├── playwright.config.ts       Local mock-on and mock-off test servers
 └── docs/
     ├── architecture.md       Data model, scaffold commands and phase boundaries
+    ├── catalog.md            Reference notes and sample commercial terms
     ├── chat.md               Endpoint examples, settings and policy file format
     └── *.png                 Phone, quote and desktop previews
 ```

@@ -1,30 +1,40 @@
-import { Camera, ChevronDown, LayoutGrid, Send, SquarePen } from "lucide-react";
+import {
+  ArrowUpRight,
+  Camera,
+  ChevronDown,
+  LayoutGrid,
+  Send,
+  SquarePen,
+  Package,
+  MapPin,
+  Zap,
+  ShieldCheck,
+} from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import Image from "next/image";
 import type { DemoFleet, Part, Selection } from "@/mock/schema";
 import { truckDetails } from "@/mock/selection";
 import type { DemoOrder } from "@/mock/simulation";
 import type { Turn } from "./api";
 import { Dialog } from "./Dialogs";
-import { QuoteCard, Receipt } from "./Orders";
+import { Receipt } from "./Orders";
+import { QuoteCard } from "./QuoteCard";
 import { AssistantIcon, Roadside } from "./Visuals";
 import { Scanner } from "./Scanner";
 import { PopularParts, Starters, ListingChoices } from "./PartCards";
 import type { OrderLine } from "@/mock/worklist";
 
 function Choices({
-  message,
   matches,
   onAsk,
   onBrowse,
 }: {
-  message: string;
   matches: Part[];
   onAsk: (text: string) => void;
   onBrowse: () => void;
 }) {
   return (
     <div className="choices">
-      <p>{message}</p>
       <div>
         {matches.map((part) => (
           <button type="button" className="secondary" key={part.sku} onClick={() => onAsk(part.sku)}>
@@ -37,6 +47,49 @@ function Choices({
           </button>
         )}
       </div>
+    </div>
+  );
+}
+
+function CounterReply({ turn, stream }: { turn: Turn; stream: boolean }) {
+  const { message, references } = turn.answer;
+  const words = message.match(/(?:\S+\s*){1,3}/g) ?? [];
+  let offset = 0;
+  return (
+    <div className="counter-reply">
+      <div className="reply-label">
+        <AssistantIcon />
+        Orbit Assistant
+      </div>
+      <p>
+        {stream ? (
+          <>
+            <span className="sr-only">{message}</span>
+            <span aria-hidden="true">
+              {words.map((chunk, i) => {
+                offset += chunk.length;
+                return (
+                  <span className="stream-word" key={offset} style={{ animationDelay: `${i * 32}ms` }}>
+                    {chunk}
+                  </span>
+                );
+              })}
+            </span>
+          </>
+        ) : (
+          message
+        )}
+      </p>
+      {references && references.length > 0 && (
+        <div className="source-links">
+          {references.map((s) => (
+            <a key={s.url} href={s.url} target="_blank" rel="noopener noreferrer">
+              {s.title}
+              <ArrowUpRight size={13} />
+            </a>
+          ))}
+        </div>
+      )}
     </div>
   );
 }
@@ -54,7 +107,9 @@ export function Assistant({
   onBrowse,
   onEdit,
   onSwitchHub,
-  onConfirm,
+  onReview,
+  onQuick,
+  onDocument,
   onCheckout,
   onClear,
   status,
@@ -68,11 +123,13 @@ export function Assistant({
   onAdd: (line: OrderLine) => void;
   onOrders: () => void;
   onPriority: () => void;
-  onAsk: (text: string) => void;
+  onAsk: (text: string, photo?: string) => void;
   onBrowse: () => void;
   onEdit: () => void;
   onSwitchHub: (hubId: string, sku: string) => void;
-  onConfirm: (turn: Turn) => void;
+  onReview: (turn: Turn) => void;
+  onQuick: (part: Part, details?: boolean) => void;
+  onDocument: (order: DemoOrder, archived?: boolean) => void;
   onCheckout: (order: DemoOrder) => void;
   onClear: () => void;
   error: string;
@@ -99,20 +156,17 @@ export function Assistant({
     }
   }, [last]);
 
-  function prefill(part: Part) {
+  function scanPart(part: Part, photo?: string) {
     setScan(false);
-    setDraft(
-      `Will the ${part.name.toLowerCase()} (${part.sku}) fit unit #${truck.unit_number}, and what will I pay?`,
+    submit(
+      `${photo ? "Photo lookup · " : ""}Will ${part.sku} fit unit #${truck.unit_number}, and what will I pay?`,
+      photo,
     );
-    requestAnimationFrame(() => {
-      input.current?.focus({ preventScroll: true });
-      input.current?.scrollIntoView({ block: "nearest" });
-    });
   }
 
-  function submit(text: string) {
+  function submit(text: string, photo?: string) {
     if (!text.trim() || status) return;
-    onAsk(text.trim());
+    onAsk(text.trim(), photo);
     setDraft("");
     input.current?.blur();
   }
@@ -129,7 +183,7 @@ export function Assistant({
           orders={orders}
           onAsk={submit}
           onBrowse={onBrowse}
-          onPrefill={prefill}
+          onQuick={onQuick}
           busy={!!status}
         />
       ) : (
@@ -165,12 +219,31 @@ export function Assistant({
           {/* biome-ignore lint/a11y/noNoninteractiveTabindex: A scrollable log needs keyboard focus for arrow-key scrolling. */}
           <div className="conversation" role="log" ref={log} tabIndex={0} aria-label="Conversation">
             {turns.map((turn) => {
-              const order = orders.find((item) => item.id === turn.id);
+              const order = orders.find((item) => item.id === (turn.answer.orderId ?? turn.id));
+              const topic = turn.answer.topic;
               return (
                 <div key={turn.id} className="exchange">
-                  <div className="request">{turn.input}</div>
+                  <div className="request">
+                    {turn.photo && (
+                      <Image
+                        src={turn.photo}
+                        alt="Selected part photo"
+                        unoptimized
+                        width={120}
+                        height={72}
+                      />
+                    )}
+                    {turn.input}
+                  </div>
+                  <CounterReply turn={turn} stream={last === turn} />
                   {order ? (
-                    <Receipt fleet={fleet} order={order} onCheckout={onCheckout} />
+                    <Receipt
+                      fleet={fleet}
+                      order={order}
+                      onCheckout={onCheckout}
+                      onDocument={onDocument}
+                      busy={!!status}
+                    />
                   ) : turn === last && currentQuote ? (
                     <QuoteCard
                       fleet={fleet}
@@ -183,7 +256,8 @@ export function Assistant({
                       busy={Boolean(status)}
                       onRefresh={() => submit(currentQuote.part.sku)}
                       onSwitchHub={onSwitchHub}
-                      onConfirm={() => onConfirm(turn)}
+                      onReview={() => onReview(turn)}
+                      onQuick={onQuick}
                       onEdit={onEdit}
                     />
                   ) : turn === last && turn.answer.listings?.length ? (
@@ -196,19 +270,71 @@ export function Assistant({
                       onOrders={onOrders}
                       busy={!!status}
                     />
-                  ) : turn === last ? (
+                  ) : turn === last && !topic ? (
                     <Choices
-                      message={turn.answer.message}
                       matches={fleet.parts.filter((p) => turn.answer.options.includes(p.sku))}
                       onAsk={submit}
                       onBrowse={onBrowse}
                     />
-                  ) : (
-                    <p className="past-turn">
-                      {turn.answer.quote
-                        ? `${turn.answer.quote.part.name} · ${turn.answer.quote.part.sku} · Quote closed`
-                        : turn.answer.message}
-                    </p>
+                  ) : turn.answer.quote ? (
+                    <button
+                      type="button"
+                      className="past-quote"
+                      disabled={!!status}
+                      onClick={() => submit(turn.answer.quote?.part.sku ?? "")}
+                    >
+                      {turn.answer.quote.part.name} · Refresh quote <ArrowUpRight size={15} />
+                    </button>
+                  ) : null}
+                  {turn === last && topic && (
+                    <div className="choices">
+                      <div>
+                        {topic === "orders" && (
+                          <button type="button" className="secondary" onClick={onOrders}>
+                            <Package size={16} />
+                            View My orders
+                          </button>
+                        )}
+                        {topic === "roadside" && !selection.priority && (
+                          <button
+                            type="button"
+                            className="secondary"
+                            disabled={!!status}
+                            onClick={onPriority}
+                          >
+                            <Zap size={16} />
+                            Switch to Roadside
+                          </button>
+                        )}
+                        {topic === "limits" ? (
+                          <button
+                            type="button"
+                            className="secondary"
+                            onClick={() => submit("Which parts require approval?")}
+                          >
+                            <ShieldCheck size={16} />
+                            Show parts requiring approval
+                          </button>
+                        ) : (
+                          topic !== "orders" && (
+                            <button
+                              type="button"
+                              className="secondary"
+                              onClick={() =>
+                                submit(`Check ${hub.name.split(",")[0]} hub pickup availability`)
+                              }
+                            >
+                              <MapPin size={16} />
+                              Check hub stock
+                            </button>
+                          )
+                        )}
+                        <button type="button" className="secondary" onClick={onBrowse}>
+                          <LayoutGrid size={16} />
+                          Browse all parts
+                        </button>
+                      </div>
+                    </div>
                   )}
                 </div>
               );
@@ -291,7 +417,7 @@ export function Assistant({
       </div>
       {scan && (
         <Dialog title="Scan a part" onClose={() => setScan(false)}>
-          <Scanner fleet={fleet} onSelect={prefill} />
+          <Scanner fleet={fleet} onSelect={scanPart} />
         </Dialog>
       )}
     </section>

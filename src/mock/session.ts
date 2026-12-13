@@ -1,54 +1,67 @@
 import type { DemoFleet } from "./schema";
-import { confirmOrder, type DemoOrder, quotePart } from "./simulation";
+import { canSubmit, type DemoOrder, quotePart } from "./simulation";
+import { record } from "./records";
 
-const storageKey = (companyId: string) => `orbittrucks:mock:v3:${companyId}`;
+export const orderKey = (companyId: string) => `orbittrucks:orders:v4:${companyId}`;
 
-// Rebuild saved orders against the scoped fixtures, ignoring foreign or stale records.
+// Only known terms and consistent lifecycle states can affect the local stock rollup.
+// The API also checks the HMAC of every record before any operation.
 export function restoreOrders(fleet: DemoFleet, records: unknown): DemoOrder[] {
   if (!Array.isArray(records)) return [];
-  let orders: DemoOrder[] = [];
-  for (const entry of records) {
+  const orders: DemoOrder[] = [];
+  for (const raw of records.slice(0, 100)) {
+    const parsed = record.safeParse(raw);
+    if (!parsed.success) continue;
+    const o = parsed.data;
     if (
-      !entry ||
-      entry.company_id !== fleet.company_id ||
-      (entry.priority !== undefined && entry.priority !== "roadside") ||
-      typeof entry.id !== "string" ||
-      !/^[0-9A-F]{8}$/.test(entry.id) ||
-      !["confirmed", "pending", "cancelled"].includes(entry.status) ||
-      orders.some((o) => o.id === entry.id)
+      o.company_id !== fleet.company_id ||
+      orders.some((prior) => prior.id === o.id) ||
+      o.updated_at < o.created_at ||
+      !!o.priority !== !!o.destination
     )
       continue;
-    const quote = quotePart(fleet, entry, entry.sku, orders);
+    const q = quotePart(fleet, o, o.sku, orders);
+    if (!q || q.total !== o.total_cents || q.rush !== o.rush_cents || q.core !== o.core_cents) continue;
+    const codeNeeded = !o.priority && o.status === "confirmed";
     if (
-      !quote?.canOrder ||
-      entry.total_cents !== quote.part.price_cents ||
-      entry.currency !== fleet.currency ||
-      entry.driver_cents !== quote.due ||
-      (quote.due === 0 && entry.status !== "confirmed")
+      codeNeeded !== !!o.pickup_code ||
+      (o.pickup_code && orders.some((prior) => prior.pickup_code === o.pickup_code))
     )
       continue;
-    orders = confirmOrder(fleet, entry, orders, quote, entry.id);
-    orders[orders.length - 1].status = entry.status;
-    if (typeof entry.seal === "string" && /^[0-9a-f]{64}$/.test(entry.seal)) {
-      orders[orders.length - 1].seal = entry.seal;
+    if (o.tag === "approval" || o.tag === "exception") {
+      if (
+        !canSubmit(q, o.tag) ||
+        (o.status !== "review" && o.status !== "cancelled") ||
+        o.driver_cents !== null
+      )
+        continue;
+    } else {
+      if (
+        !q.canOrder ||
+        o.status === "review" ||
+        o.driver_cents !== q.due ||
+        (o.tag === "fleet-covered") !== (q.due === 0) ||
+        (q.due === 0 && o.status !== "confirmed")
+      )
+        continue;
     }
+    orders.push(o);
   }
   return orders;
 }
-
 export function loadSession(fleet: DemoFleet): DemoOrder[] {
   if (typeof window === "undefined") return [];
   try {
-    return restoreOrders(fleet, JSON.parse(sessionStorage.getItem(storageKey(fleet.company_id)) ?? "[]"));
+    return restoreOrders(fleet, JSON.parse(localStorage.getItem(orderKey(fleet.company_id)) ?? "[]"));
   } catch {
     return [];
   }
 }
-
 export function storeSession(companyId: string, orders: DemoOrder[]) {
   try {
-    sessionStorage.setItem(storageKey(companyId), JSON.stringify(orders));
+    localStorage.setItem(orderKey(companyId), JSON.stringify(orders));
+    return true;
   } catch {
-    // Storage can be blocked. The current in-memory walkthrough still works.
+    return false;
   }
 }

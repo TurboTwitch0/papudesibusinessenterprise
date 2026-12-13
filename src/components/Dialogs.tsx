@@ -1,9 +1,10 @@
 import { Check, CreditCard, RotateCcw, Search, Truck, X } from "lucide-react";
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
+import { compact, searchableNames } from "@/mock/catalog";
 import type { DemoFleet, FleetOption, Part, Selection } from "@/mock/schema";
 import { requiredRecord, truckDetails } from "@/mock/selection";
 import { type DemoOrder, fitsTruck, inventory, money, quotePart } from "@/mock/simulation";
-import { dollars, fitLabel, pickupLabel } from "@/mock/worklist";
+import { city, dollars, fitLabel, pickupLabel } from "@/mock/worklist";
 import { PartPhoto } from "./Visuals";
 
 export function Dialog({
@@ -11,11 +12,15 @@ export function Dialog({
   onClose,
   children,
   drawer = false,
+  variant = "",
+  locked = false,
 }: {
   title: string;
   onClose: () => void;
   children: ReactNode;
   drawer?: boolean;
+  variant?: string;
+  locked?: boolean;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const id = useId();
@@ -28,16 +33,28 @@ export function Dialog({
 
   return (
     <dialog
-      className={drawer ? "dialog drawer" : "dialog"}
+      className={`${drawer ? "dialog drawer" : "dialog"} ${variant}`}
       ref={ref}
       aria-labelledby={id}
-      onCancel={onClose}
-      closedby="any"
+      onCancel={(e) => {
+        if (locked) {
+          e.preventDefault();
+          return;
+        }
+        onClose();
+      }}
+      closedby={locked ? "none" : "any"}
     >
       <div className="dialog-content">
         <header className="section-head">
           <h2 id={id}>{title}</h2>
-          <button type="button" className="icon-button" aria-label="Close" onClick={onClose}>
+          <button
+            type="button"
+            className="icon-button"
+            aria-label="Close"
+            disabled={locked}
+            onClick={onClose}
+          >
             <X size={21} />
           </button>
         </header>
@@ -61,6 +78,7 @@ export function TruckForm({
   const [next, setNext] = useState(selection);
   const company = requiredRecord(directory.find((c) => c.company_id === next.company_id));
   const unit = requiredRecord(company.trucks.find((t) => t.unit_number === next.unit_number));
+  const hub = requiredRecord(company.hubs.find((h) => h.hub_id === next.hub_id));
   const unchanged = Object.keys(next).every((field) => {
     const key = field as keyof Selection;
     return next[key] === selection[key];
@@ -118,7 +136,8 @@ export function TruckForm({
         >
           {company.trucks.map((t) => (
             <option key={t.unit_number} value={t.unit_number}>
-              #{t.unit_number} · {t.year} {t.make} {t.model}
+              #{t.unit_number} · {t.year} {t.make} {t.model} ·{" "}
+              {city(requiredRecord(company.hubs.find((h) => h.hub_id === t.home_hub)))}
             </option>
           ))}
         </select>
@@ -128,8 +147,9 @@ export function TruckForm({
           {unit.engine} · VIN ···{unit.vin_tail}
         </strong>
         <small>
-          Fleet pre-approval up to {dollars(unit.preapproval_cents)} per eligible part. Some parts always
-          require review.
+          {unit.preapproval_cents
+            ? `Fleet pre-approval up to ${dollars(unit.preapproval_cents)} per eligible part.`
+            : "Manager approval required for every order."}
         </small>
       </div>
       <label>
@@ -146,12 +166,18 @@ export function TruckForm({
           ))}
         </select>
       </label>
+      <div className="hub-summary" aria-live="polite">
+        <strong>{city(hub)} Distribution Hub</strong>
+        <small>
+          {hub.address} · {hub.name} · {hub.pickup_minutes} min pickup
+        </small>
+      </div>
       <button type="submit" className="primary">
         <Check size={18} /> Use this truck
       </button>
       {!unchanged && (
         <small>
-          Changing these details starts a new chat. Your sample orders stay with their fleet in this tab.
+          Changing these details starts a new chat. Orders stay with the selected fleet on this device.
         </small>
       )}
     </form>
@@ -167,7 +193,7 @@ export function Catalog({
   fleet: DemoFleet;
   selection: Selection;
   orders: DemoOrder[];
-  onSelect: (part: Part) => void;
+  onSelect: (part: Part, reference?: string) => void;
 }) {
   const { truck, hub } = truckDetails(fleet, selection);
   const [query, setQuery] = useState("");
@@ -176,7 +202,7 @@ export function Catalog({
   const filtered = fleet.parts.filter(
     (part) =>
       (!availableOnly || (fitsTruck(part, truck) && inventory(part, selection, orders).available > 0)) &&
-      [part.sku, part.name, ...part.aliases].some((value) =>
+      searchableNames(part).some((value) =>
         value
           .toLowerCase()
           .replace(/[^a-z0-9]/g, "")
@@ -187,6 +213,9 @@ export function Catalog({
     <div className="catalog-list">
       <p>
         {fleet.name} · Unit #{truck.unit_number} · {hub.name}
+        <small>
+          {hub.address} · {hub.pickup_minutes} min pickup
+        </small>
       </p>
       <div className="catalog-filters">
         <label className="catalog-search">
@@ -233,13 +262,26 @@ export function Catalog({
       {filtered.map((part) => {
         const { available } = inventory(part, selection, orders);
         const q = requiredRecord(quotePart(fleet, selection, part.sku, orders));
+        const reference =
+          part.reference &&
+          (compact(part.reference.code) === term || compact(part.reference.description) === term)
+            ? part.reference.code
+            : part.sku === "K297277" && term === "k129276"
+              ? "K129276"
+              : undefined;
         return (
-          <button type="button" key={part.sku} onClick={() => onSelect(part)} className="catalog-item">
+          <button
+            type="button"
+            key={part.sku}
+            onClick={() => onSelect(part, reference)}
+            className="catalog-item"
+          >
             <PartPhoto part={part} />
             <span>
               <strong>{part.name}</strong>
+              {reference && <small className="warning">{reference} · Check replacement reference</small>}
               <small>
-                {part.sku} ·{" "}
+                {part.brand} · {part.sku} ·{" "}
                 {q.fits ? (available > 0 ? `${available} in stock` : "Out of stock") : fitLabel(q)}
               </small>
               <small>
@@ -266,23 +308,28 @@ export function DemoSettings({
   fleet,
   onEdit,
   onReset,
+  onArchive,
+  canArchive,
 }: {
   fleet: DemoFleet;
   onEdit: () => void;
   onReset: () => void;
+  onArchive: () => void;
+  canArchive: boolean;
 }) {
-  const [confirm, setConfirm] = useState(false);
+  const [confirm, setConfirm] = useState<"reset" | "archive" | null>(null);
   if (confirm)
     return (
       <div className="stack">
         <p>
-          Clear the chat, saved items, requests and sample orders for {fleet.name} in this tab? This will
-          restore this fleet’s original stock counts.
+          {confirm === "reset"
+            ? `Clear all saved items, requests, orders and archives for ${fleet.name} on this device? This restores the original stock counts.`
+            : "Move current orders to read-only history? This starts a fresh session and releases local stock holds."}
         </p>
-        <button type="button" className="primary" onClick={onReset}>
-          Reset this fleet
+        <button type="button" className="primary" onClick={confirm === "reset" ? onReset : onArchive}>
+          {confirm === "reset" ? "Reset this fleet" : "Archive and start fresh"}
         </button>
-        <button type="button" className="secondary" onClick={() => setConfirm(false)}>
+        <button type="button" className="secondary" onClick={() => setConfirm(null)}>
           Keep my orders
         </button>
       </div>
@@ -293,22 +340,26 @@ export function DemoSettings({
         <span className="avatar">JD</span>
         <span>
           <strong>Jordan Davis</strong>
-          <small>Demo driver · {fleet.name}</small>
+          <small>Driver · {fleet.name}</small>
         </span>
       </div>
       <p>
-        Ask “Which parts are fully covered?” or choose a starter question. Add a part to My orders to review
-        it later. Only confirming a quote creates a sample order.
+        <strong>Fleet manager</strong> · {fleet.manager}
       </p>
       <p>
-        All fleet data, stock, pickup times, approvals and payments are simulated. Roadside prioritizes
-        pickup in the demo. No assistance is dispatched. Use only while safely parked.
+        Orders and stock sync across tabs on this device. Fleet data, warehouse stock and service terms are
+        examples. No real orders, charges, dispatches or messages. Use only while parked.
       </p>
       <button type="button" className="primary" onClick={onEdit}>
         <Truck size={18} /> Change truck or fleet
       </button>
-      <button type="button" className="secondary" onClick={() => setConfirm(true)}>
-        <RotateCcw size={17} /> Reset local demo
+      {canArchive && (
+        <button type="button" className="secondary" onClick={() => setConfirm("archive")}>
+          Archive current session
+        </button>
+      )}
+      <button type="button" className="secondary" onClick={() => setConfirm("reset")}>
+        <RotateCcw size={17} /> Reset Demo Data
       </button>
     </div>
   );
@@ -326,12 +377,14 @@ export function MockCheckout({
   onCancel: () => void;
 }) {
   const part = requiredRecord(fleet.parts.find((p) => p.sku === order.sku));
+  if (order.driver_cents === null) return null;
   return (
     <div className="stack">
       <p>
         Sample order #{order.id} · Unit #{order.unit_number} · {truckDetails(fleet, order).hub.name}
-        {order.priority ? " · Priority pickup" : ""}
+        {order.priority ? " · Emergency courier" : ""}
       </p>
+      {order.po && <small>Work Order / PO # {order.po}</small>}
       <div className="checkout-item">
         <PartPhoto part={part} />
         <strong>{part.name}</strong>

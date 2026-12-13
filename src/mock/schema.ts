@@ -23,9 +23,12 @@ const truck = z.strictObject({
   make: label,
   model: label,
   engine: label,
+  brakes: label,
+  vin: z.string().regex(/^[0-9A-HJ-NPR-Z]{17}$/),
   vin_tail: z.string().regex(/^[0-9A-HJ-NPR-Z]{6}$/),
   home_hub: hubId,
-  preapproval_cents: price,
+  roadside_location: label,
+  preapproval_cents: z.int().min(0).max(100_000_000),
 });
 
 const fitment = z
@@ -36,13 +39,25 @@ const fitment = z
     to: year,
     verify_vin: z.literal(true).optional(),
     engines: z.array(label).min(1).optional(),
+    brakes: label.optional(),
   })
   .refine((range) => range.from <= range.to, "Invalid fitment year range");
 
 export const catalogSchema = z.strictObject({
   currency: z.literal("USD"),
   hubs: z
-    .array(z.strictObject({ hub_id: hubId, name: label, express_minutes: z.int().min(5).max(180) }))
+    .array(
+      z.strictObject({
+        hub_id: hubId,
+        name: label,
+        address: label,
+        instructions: label,
+        pickup_minutes: z.int().min(5).max(240),
+        express_minutes: z.int().min(5).max(180),
+        rush_cents: price,
+        timezone: label,
+      }),
+    )
     .min(1),
   parts: z
     .array(
@@ -50,7 +65,17 @@ export const catalogSchema = z.strictObject({
         sku,
         name: label,
         category,
-        sourcing: z.enum(["OEM", "Aftermarket"]).optional(),
+        sourcing: z.enum(["OEM", "Aftermarket"]),
+        brand: label,
+        oem: sku,
+        legacy_sku: sku.optional(),
+        reference: z.strictObject({ code: sku, description: label, note: label }).optional(),
+        warranty_months: z.int().min(1).max(120),
+        in_box: label,
+        fit_note: label,
+        source: z.url({ protocol: /^https$/ }).optional(),
+        core_cents: z.int().min(0).max(1_000_000),
+        bins: z.record(hubId, label),
         aliases: z.array(label),
         price_cents: price,
         stock: z.record(hubId, z.int().nonnegative()),
@@ -65,6 +90,7 @@ export const companiesSchema = z
     z.strictObject({
       company_id: companyId,
       name: label,
+      manager: label,
       trucks: z.array(truck).min(1),
       hub_ids: z.array(hubId).min(1),
       // A listing explicitly grants access. A missing override uses the catalog price.
@@ -111,6 +137,7 @@ export type FleetOption = Pick<Company, "company_id" | "name" | "trucks"> & {
 };
 
 export type DemoFleet = FleetOption & {
+  manager: string;
   currency: Catalog["currency"];
   parts: Part[];
   policy: Policy;

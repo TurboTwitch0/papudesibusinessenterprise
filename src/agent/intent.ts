@@ -1,13 +1,22 @@
 import { data } from "../mock/data";
 import type { DemoFleet, Selection } from "../mock/schema";
-import { matchParts } from "../mock/simulation";
-import type { ProviderName } from "./contracts";
+import {
+  candidates,
+  codeTokens,
+  compact,
+  fitment,
+  matchParts,
+  partForCode,
+  popularParts,
+} from "../mock/catalog";
+import type { FleetTopic, ProviderName } from "./contracts";
 import { type ProviderConfig, suggestPart } from "./provider";
 import { relatedParts } from "./suggestions";
 
 const SERVICE =
   /\b(price|cost|coverage|covered|cover|covers|deductible|policy|share|fit|fits|in stock|available|availability|locations?|warehouse|pickup|stock|pay|it|that part|that one)\b/i;
-const LOCATIONS = /\b(pickup|hubs?|stock|available|availability|location|locations|where|warehouses?)\b/i;
+const LOCATIONS =
+  /\b(bins?|pickup|hubs?|stock|available|availability|location|locations|where|warehouses?)\b/i;
 const RULES =
   /\b(policy|warranty|maintenance|coverage|covered|covers?|deductible|fleet pays|rule|section)\b/i;
 const CONFIRM_ONLY =
@@ -34,6 +43,7 @@ function distance(a: string, b: string) {
 }
 
 export type Intent =
+  | { kind: "fleet"; topic: FleetTopic }
   | { kind: "part"; sku: string; locations: boolean; policy: boolean; otherHub?: string }
   | { kind: "compare"; skus: string[] }
   | { kind: "choices"; message: string; skus: string[]; provider?: ProviderName }
@@ -69,8 +79,12 @@ export async function identify(
       "That’s a different fleet. Select the truck name to change fleets before asking for a quote.",
     );
   const active = fleet.trucks.find((t) => t.unit_number === context.unit_number);
+  if (!active) return clarify("Choose a truck first.");
   const engineCode = (name: string) => name.split(" ").at(-1) ?? name;
-  const unit = message.match(/(?:\b(?:unit|truck)\s*#?\s*|#)(\d{3,})\b/i)?.[1];
+  const unit = message.match(/(?:\b(?:unit|truck)\s*#?\s*|#)(\d{3,5})\b/i)?.[1];
+  const vin = message.match(/\b(?:vin\s*[:#-]?\s*)?([0-9A-HJ-NPR-Z]{17})\b/i)?.[1];
+  if (vin && vin.toUpperCase() !== active.vin)
+    return clarify("That VIN belongs to a different truck. Check the active unit before ordering.");
   const wrongTruck = data.directory.some((f) =>
     f.trucks.some(
       (t) =>
@@ -96,42 +110,167 @@ export async function identify(
       "This demo covers standard replacements only. Ask your fleet manager about this situation before ordering.",
     );
   if (
+    !partForCode(fleet.parts, message.replace(/^quick order /i, "")) &&
     /\b(?:qty|quantity|order|want|need|buy) (?:[2-9]|\d{2,}|two|three|four|five|six|several|multiple)\b/.test(
       q,
     )
   )
     return clarify("I can quote one item at a time. Enter a part name or SKU for a single unit.");
-  // Engine and VIN fragments from the active truck are context, not unknown part codes.
-  const vehicleTokens = new Set(active ? [engineCode(active.engine), active.vin_tail, active.model] : []);
-  const lookup = message.replace(/\b[a-z]{1,6}-?\d{2,}\b/gi, (word) =>
+  // A build code or VIN in the question describes the truck, not an alternative SKU.
+  const hub = fleet.hubs.find((h) => h.hub_id !== context.hub_id && atHub(h)) ?? fleet.hubs.find(atHub);
+  const prior = fleet.parts.find((p) => p.sku === previous);
+  const elsewhere = hub && hub.hub_id !== context.hub_id;
+  if (
+    /\b(my orders?|order status|order history|track (?:my )?order|pickup code|my invoice|last order|where s my order|approval status|pending requests?)\b/.test(
+      q,
+    )
+  )
+    return { kind: "fleet", topic: "orders" };
+  if (
+    /\b(pre ?approval limit|pre ?approved (?:up to|amount|limit)|approval threshold|spending limit|fleet limit|my limit|who approves|who is (?:my|the) (?:fleet )?manager)\b/.test(
+      q,
+    )
+  )
+    return { kind: "fleet", topic: "limits" };
+  const vehicleTokens = new Set(
+    [engineCode(active.engine), active.vin_tail, active.vin, active.model].map((t) => t.toUpperCase()),
+  );
+  let lookup = message.replace(/\b[a-z0-9]+(?:-[a-z0-9]+)*\b/gi, (word) =>
     vehicleTokens.has(word.toUpperCase()) ? " " : word,
   );
-  const matches = matchParts(fleet.parts, lookup);
-  const codes = lookup.toUpperCase().match(/\b[A-Z]{2,6}-?\d{2,}\b/g) ?? [];
-  if (
-    codes.some((code) => !fleet.parts.some((p) => p.sku.replaceAll("-", "") === code.replaceAll("-", "")))
-  )
+  const retired = fleet.parts.find(
+    (p) =>
+      p.reference &&
+      (codeTokens(lookup).some((t) => compact(t) === compact(p.reference?.code ?? "")) ||
+        (hasPhrase(q, p.reference.description) && p.reference.description.length > 20)),
+  );
+  if (retired?.reference)
+    return clarify(
+      `${retired.reference.code} · ${retired.reference.note} Choose the listed part below to check fitment for unit #${active.unit_number}.`,
+      [retired.sku],
+    );
+  if (hasPhrase(q, "K129276"))
+    return clarify(
+      "Bendix has phased out the BX276 kit K129276. Check the BX277 replacement against the axle’s ADB22X caliper tag.",
+      fleet.parts.filter((p) => p.sku === "K297277").map((p) => p.sku),
+    );
+  const codes = codeTokens(lookup).filter(
+    (t) => !["ADB22X", "BX277", "BA237", "36SI", "93K222", "93K223"].includes(t),
+  );
+  if (codes.some((c) => !partForCode(fleet.parts, c)))
     return clarify(
       "I couldn’t match that SKU in this fleet’s catalog. Check the code or browse available parts.",
     );
-  const hub = fleet.hubs.find((h) => h.hub_id !== context.hub_id && atHub(h)) ?? fleet.hubs.find(atHub);
-  const airFilter = /\bair filters?\b/.test(q);
-  if (/\baftermarket\b/.test(q) && !airFilter && !matches.length)
-    return clarify(
-      "I can compare the OEM and aftermarket air filters in this fleet’s catalog. Ask about air filters to see both.",
-    );
+  lookup = lookup.replace(/\b(ADB22X|BX277|BA237)\b/gi, (word) =>
+    word.toUpperCase() === "BA237" ? "aftermarket brake pads" : "brake pads",
+  );
   if (
-    airFilter &&
-    (/\b(compare|versus|vs|difference|options)\b/.test(q) ||
-      (hasPhrase(q, "oem") && hasPhrase(q, "aftermarket")))
+    !codes.length &&
+    (/\b(oil capacity|oil change|change (?:the |my |this )?(?:engine )?oil|oil drain|oil service|how much oil|quarts?|oil intervals?|oil volume|oil fill)\b/.test(
+      q,
+    ) ||
+      (/\b(intervals?|service schedule|service due|due for service|oil|capacity)\b/.test(q) &&
+        (/\bdd15\b/.test(q) || prior?.category === "oil_filter") &&
+        !/\b(air filter|brake|pump|pressure|coolant)\b/.test(q)))
+  )
+    lookup += " oil filter";
+  if (
+    !codes.length &&
+    /\bpads?\b/.test(q) &&
+    !/\b(brakes?|clutch|slip|floor|pedal|seat|rotor|axle|spring|cab|drum|wear)\b/.test(q)
+  )
+    lookup += " brake pads";
+  const matches = matchParts(fleet.parts, lookup, active);
+  if (
+    !matches.length &&
+    /\b(roadside|rush (?:fee|charge|cost)|courier (?:eta|cost|fee)|emergency delivery|fastest delivery|emergency courier)\b/.test(
+      q,
+    ) &&
+    !(prior && /\b(it|this|that|these|those)\b/.test(q))
   ) {
-    if (hub && hub.hub_id !== context.hub_id)
-      return clarify("Select that pickup hub before comparing available filters.");
-    return {
-      kind: "compare",
-      skus: fleet.parts.filter((p) => p.category === "air_filter" && p.sourcing).map((p) => p.sku),
-    };
+    if (elsewhere) return clarify("Choose that hub in the truck selector to check its courier fees.");
+    return { kind: "fleet", topic: "roadside" };
   }
+  if (
+    !matches.length &&
+    /\b(which hub|hub address|hub details|where is (?:my|the) (?:pickup |distribution )?hub|dock instructions|pickup instructions|how do i pick up|opening hours|are you open|hours|where do i pick up|what hub|where s the counter)\b/.test(
+      q,
+    ) &&
+    !/\b(else|other|another|stock|availability|parts)\b/.test(q)
+  ) {
+    if (elsewhere)
+      return clarify("Choose that hub in the truck selector before checking its pickup details.");
+    return { kind: "fleet", topic: "hub" };
+  }
+  if (
+    !matches.length &&
+    /\b(bin locations|show bins|which bins|inventory at|hub inventory|parts near me|local stock|what s available)\b/.test(
+      q,
+    ) &&
+    !/\b(filters?|pads?|brakes?|lights?|battery|batteries)\b/.test(q)
+  ) {
+    if (elsewhere)
+      return clarify("Select that pickup hub in the truck selector before listing parts there.");
+    return { kind: "list", filter: "stock" };
+  }
+  if (
+    !matches.length &&
+    !codes.length &&
+    /\bfilters?\b/.test(q) &&
+    !/\b(oil|air|fuel|water|transmission|coolant|cabin|hydraulic|exhaust|power steering|separator|pollen|def|dpf|dryer|spin on)\b/.test(
+      q,
+    )
+  ) {
+    const brands = fleet.parts
+      .filter((p) => hasPhrase(q, p.brand))
+      .map((p) => p.brand)
+      .filter((b) => !["Freightliner", "Detroit", "Volvo"].includes(b));
+    const compatible = (["oil_filter", "air_filter", "fuel_filter"] as const).flatMap((category) =>
+      candidates(fleet.parts, active, category).filter((p) => !brands.length || brands.includes(p.brand)),
+    );
+    const options = brands.length
+      ? compatible
+      : compatible.filter((p, i) => compatible.findIndex((a) => a.category === p.category) === i);
+    if (options.length)
+      return clarify(
+        "Which filter do you need? Choose the listing to check its housing, fit and price.",
+        options.map((p) => p.sku),
+      );
+  }
+  const category = matches[0]?.category ?? prior?.category;
+  const requestedComparison =
+    /\b(compare|versus|vs|difference|options|cheaper|alternative)\b/.test(q) ||
+    (hasPhrase(q, "oem") && hasPhrase(q, "aftermarket"));
+  if (category && matches.every((p) => p.category === category)) {
+    const eligible = candidates(fleet.parts, active, category);
+    const pair = (["OEM", "Aftermarket"] as const).flatMap((source) =>
+      eligible.filter((p) => p.sourcing === source).slice(0, 1),
+    );
+    if (requestedComparison) {
+      if (hub && hub.hub_id !== context.hub_id)
+        return clarify("Select that pickup hub before comparing available parts.");
+      return { kind: "compare", skus: pair.map((p) => p.sku) };
+    }
+    const source = hasPhrase(q, "aftermarket") ? "Aftermarket" : hasPhrase(q, "oem") ? "OEM" : undefined;
+    if (
+      source &&
+      codes.length &&
+      matches[0]?.sourcing !== source &&
+      !(source === "OEM" && compact(matches[0]?.oem ?? "") === compact(codes[0]))
+    )
+      return clarify(
+        "That SKU and sourcing option differ. Which one would you like me to check?",
+        pair.map((p) => p.sku),
+      );
+    if (source && !codes.length && !matches.length) {
+      const alt = pair.find((p) => p.sourcing === source);
+      if (alt) matches.push(alt);
+    }
+  }
+  if (hasPhrase(q, "aftermarket") && !matches.length)
+    return clarify(
+      "Which part should I compare? Ask about oil filters, pads, air filters or headlamps for this unit.",
+    );
   if (
     !matches.length &&
     /\b(check|show|list|what|which)\b/.test(q) &&
@@ -152,7 +291,7 @@ export async function identify(
     !sku &&
     (!previous ||
       /\b(parts|items|catalog|deductibles|all)\b/.test(q) ||
-      !/\b(it|that|this|those|these|the deductible|my deductible)\b/.test(q)) &&
+      !/\b(it|that|this|those|these|the deductible|my deductible|bin|how many|how soon)\b/.test(q)) &&
     /\b(show|list|which|what|all|find)\b/.test(q) &&
     /\b(parts|items|catalog|fully covered|100 percent|100 covered|fleet covers?|company covers?|requires? approval|in stock|free|covered by my fleet|deductibles?)\b/.test(
       q,
@@ -173,6 +312,9 @@ export async function identify(
   const follow =
     previous &&
     (hub ||
+      /\b(bin|how long|warranty|core|rush fee|where is it|what s in the box|in the box|included|how many|where to pick|stock count|how soon|how fast|dispatch|delivery|courier)\b/.test(
+        q,
+      ) ||
       /^(why|how much|what s my share|what is my share|show locations|where else|what (is|s) (the|my) deductible|what do i pay|how many do you have|how many are left|what s my cost|will this work)$/.test(
         q,
       ) ||
@@ -192,7 +334,9 @@ export async function identify(
   if (/^(hello|hi|help|hey|start|what can you do)\b/.test(q))
     return clarify(
       "Ask for a part name or SKU. I can check fit and prices, compare pickup locations, or list parts your fleet covers in full.",
-      fleet.parts.slice(0, 3).map((p) => p.sku),
+      popularParts(fleet.parts, active)
+        .slice(0, 3)
+        .map((p) => p.sku),
     );
   if (
     RULES.test(q) &&
@@ -200,7 +344,8 @@ export async function identify(
   )
     return { kind: "list", filter: "policy" };
   const words = q.split(" ");
-  const near = fleet.parts.filter((p) =>
+  const localParts = fleet.parts.filter((p) => fitment(p, active) !== "incompatible");
+  const near = localParts.filter((p) =>
     [p.name, ...p.aliases].some((x) => {
       const term = simplify(x);
       if (term.length < 5) return false;
@@ -218,7 +363,7 @@ export async function identify(
       "Did you mean one of these parts?",
       near.map((p) => p.sku),
     );
-  const related = relatedParts(fleet.parts, message);
+  const related = relatedParts(localParts, message);
   if (related.length)
     return clarify("Is this the part you meant? Pick a match to check the catalog.", related);
   const suggested = await suggestPart(provider, message, fleet.parts);
@@ -230,6 +375,6 @@ export async function identify(
       provider: suggested.provider,
     };
   return clarify(
-    "I couldn’t match that to this fleet’s catalog. Try a part name or SKU, like “oil filter” or “BP-4707”.",
+    "I couldn’t match that to this fleet’s catalog. Try a part name or SKU, like “oil filter” or “K297277”.",
   );
 }

@@ -16,6 +16,7 @@ function server(port: number, mock: boolean) {
 
 export default defineConfig({
   testDir: "./tests/e2e",
+  timeout: 60_000,
   reporter: "list",
   workers: 2,
   use: {

@@ -94,7 +94,13 @@ export function PartPhoto({ part }: { part: Part }) {
   return (
     <span className="part-photo" data-part={part.category} aria-hidden="true">
       <Image
-        src={cell < 4 ? "/common-parts.png" : "/service-parts.png"}
+        src={
+          cell >= 4
+            ? "/service-parts.png"
+            : ["LF14000NN", "23658092", "RS4642", "20411815"].includes(part.sku)
+              ? "/common-parts.png"
+              : "/fleet-parts.png"
+        }
         alt=""
         width={360}
         height={360}
@@ -120,11 +126,11 @@ export function Roadside({
       className="roadside"
       type="button"
       role="switch"
-      aria-label="Roadside urgent pickup"
+      aria-label="Roadside emergency courier"
       aria-checked={active}
       disabled={busy}
       onClick={onChange}
-      title="Prioritize same-day pickup at a stocked hub"
+      title="Switch to simulated emergency courier delivery"
     >
       <Zap size={15} fill={active ? "currentColor" : "none"} /> Roadside{" "}
       <span className="switch-track" aria-hidden="true" />
@@ -136,12 +142,14 @@ export function TruckBanner({
   fleet,
   selection,
   onEdit,
+  onHub,
   busy,
   onPriority,
 }: {
   fleet: DemoFleet;
   selection: Selection;
   onEdit: () => void;
+  onHub: () => void;
   busy: boolean;
   onPriority: () => void;
 }) {
@@ -149,14 +157,27 @@ export function TruckBanner({
   return (
     <section className="truck-banner" aria-label="Current truck and fleet">
       <div className="truck-photo">
-        <Image
-          src="/highway.png"
-          alt=""
-          fill
-          quality={85}
-          sizes="(max-width: 1240px) 100vw, 1152px"
-          preload
-        />
+        {truck.make !== "Freightliner" ? (
+          <div className="fleet-vehicle" data-make={truck.make}>
+            <Image
+              src="/fleet-highway.png"
+              alt=""
+              fill
+              quality={85}
+              sizes="(max-width: 1060px) 100vw, 986px"
+              loading="eager"
+            />
+          </div>
+        ) : (
+          <Image
+            src="/highway.png"
+            alt=""
+            fill
+            quality={85}
+            sizes="(max-width: 1240px) 100vw, 1152px"
+            preload
+          />
+        )}
       </div>
       <div className="truck-details">
         <span className="truck-eyebrow">
@@ -184,7 +205,17 @@ export function TruckBanner({
             <Building2 size={16} /> {fleet.name}
           </span>
           <span>
-            <MapPin size={16} /> {hub.name}
+            <button
+              type="button"
+              className="banner-hub"
+              aria-haspopup="dialog"
+              aria-label={`Hub details for ${hub.name}`}
+              title={hub.address}
+              disabled={busy}
+              onClick={onHub}
+            >
+              <MapPin size={16} /> {hub.name}
+            </button>
           </span>
         </span>
         <span className="truck-specs">
@@ -198,7 +229,9 @@ export function TruckBanner({
           </span>
           <span className="limit" title="Maximum fleet share per eligible part. Review rules still apply.">
             <ShieldCheck size={14} />
-            Pre-approved up to {dollars(truck.preapproval_cents)}
+            {truck.preapproval_cents
+              ? `Pre-approved up to ${dollars(truck.preapproval_cents)}`
+              : "Manager approval required"}
           </span>
         </span>
       </div>
