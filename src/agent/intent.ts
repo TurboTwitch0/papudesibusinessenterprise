@@ -8,6 +8,7 @@ import {
   matchParts,
   partForCode,
   popularParts,
+  referenceCodes,
 } from "../mock/catalog";
 import type { FleetTopic, ProviderName } from "./contracts";
 import { type ProviderConfig, suggestPart } from "./provider";
@@ -138,25 +139,18 @@ export async function identify(
   let lookup = message.replace(/\b[a-z0-9]+(?:-[a-z0-9]+)*\b/gi, (word) =>
     vehicleTokens.has(word.toUpperCase()) ? " " : word,
   );
-  const retired = fleet.parts.find(
-    (p) =>
-      p.reference &&
-      (codeTokens(lookup).some((t) => compact(t) === compact(p.reference?.code ?? "")) ||
-        (hasPhrase(q, p.reference.description) && p.reference.description.length > 20)),
-  );
-  if (retired?.reference)
-    return clarify(
-      `${retired.reference.code} · ${retired.reference.note} Choose the listed part below to check fitment for unit #${active.unit_number}.`,
-      [retired.sku],
-    );
-  if (hasPhrase(q, "K129276"))
-    return clarify(
-      "Bendix has phased out the BX276 kit K129276. Check the BX277 replacement against the axle’s ADB22X caliper tag.",
-      fleet.parts.filter((p) => p.sku === "K297277").map((p) => p.sku),
-    );
-  const codes = codeTokens(lookup).filter(
-    (t) => !["ADB22X", "BX277", "BA237", "36SI", "93K222", "93K223"].includes(t),
-  );
+  const tokens = codeTokens(lookup);
+  for (const part of fleet.parts) {
+    const ref = part.reference;
+    if (!ref) continue;
+    const code = referenceCodes(part).find((c) => tokens.some((t) => compact(t) === compact(c)));
+    if (code || (hasPhrase(q, ref.description) && ref.description.length > 20))
+      return clarify(
+        `${code ?? ref.code} · ${ref.note} Choose the listed part below to check fitment for unit #${active.unit_number}.`,
+        [part.sku],
+      );
+  }
+  const codes = tokens.filter((t) => !["ADB22X", "BX277", "BA237", "36SI", "93K222", "93K223"].includes(t));
   if (codes.some((c) => !partForCode(fleet.parts, c)))
     return clarify(
       "I couldn’t match that SKU in this fleet’s catalog. Check the code or browse available parts.",

@@ -156,10 +156,10 @@ export function Assistant({
     }
   }, [last]);
 
-  function scanPart(part: Part, photo?: string) {
+  function scanPart(code: string, photo?: string) {
     setScan(false);
     submit(
-      `${photo ? "Photo lookup · " : ""}Will ${part.sku} fit unit #${truck.unit_number}, and what will I pay?`,
+      `${photo ? "Photo lookup · " : ""}Will ${code} fit unit #${truck.unit_number}, and what will I pay?`,
       photo,
     );
   }

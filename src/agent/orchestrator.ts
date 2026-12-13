@@ -237,7 +237,9 @@ export async function submit_order(
     return describeOrder(orders, existing.id, ["existing_order"]);
   }
   if (orders.length >= 100)
-    throw new DemoError("The sample order list is full. Reset this fleet to try more orders.");
+    throw new DemoError(
+      "The 100-record order history is full. Open JD and archive this session to keep a read-only copy and start fresh.",
+    );
   const { quote, citation } = offer(fleet, context, proof.sku, orders);
   if (
     !input.accepted ||

@@ -23,6 +23,9 @@ export function fitsTruck(part: Part, truck: Truck) {
   return fitment(part, truck) === "exact";
 }
 
+export const referenceCodes = (part: Part) =>
+  part.reference ? [part.reference.code, ...(part.reference.previous ?? [])] : [];
+
 export const searchableNames = (part: Part) =>
   [
     part.sku,
@@ -30,9 +33,8 @@ export const searchableNames = (part: Part) =>
     part.oem,
     part.brand,
     part.legacy_sku,
-    part.reference?.code,
+    ...referenceCodes(part),
     part.reference?.description,
-    ...(part.reference ? [part.reference.note] : []),
     ...part.aliases,
   ].filter((n): n is string => !!n);
 

@@ -179,6 +179,7 @@
       "source": "https://www.bendix.com/media/en/2024/release-pdfs/bendix-provides-reminders-and-product-updates-as-epa%E2%80%99s-copper-free-brake-initiative-reaches-its-finish-line.pdf",
       "reference": {
         "code": "K070796",
+        "previous": ["K129276"],
         "description": "Bendix BX275",
         "note": "Bendix replaced K070796 with K129276, then introduced the N-level BX277 kit K297277. Confirm the caliper tag before release."
       }

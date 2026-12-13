@@ -1,6 +1,6 @@
 import { Camera, Check, ImagePlus, ScanLine, ShieldCheck } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { readPartLabel } from "@/mock/label";
+import { inspectLabel } from "@/mock/label";
 import type { DemoFleet, Part } from "@/mock/schema";
 
 type NativeReader = new () => { detect: (image: HTMLCanvasElement) => Promise<{ rawValue: string }[]> };
@@ -38,8 +38,8 @@ async function scanCodes(canvas: HTMLCanvasElement, parts: Part[], signal: Abort
   if (detector) {
     try {
       const codes = await new detector().detect(canvas);
-      const matches = readPartLabel(codes.map((c) => c.rawValue).join("\n"), parts);
-      if (matches.length) return matches;
+      const found = inspectLabel(codes.map((c) => c.rawValue).join("\n"), parts);
+      if (found.matches.length || found.references.length) return found;
     } catch {
       /* Use text recognition if native barcode detection is unavailable. */
     }
@@ -67,12 +67,12 @@ async function scanCodes(canvas: HTMLCanvasElement, parts: Part[], signal: Abort
     signal.throwIfAborted();
     await worker.setParameters({ tessedit_pageseg_mode: PSM.SPARSE_TEXT, user_defined_dpi: "200" });
     const { data } = await worker.recognize(canvas);
-    const matches = readPartLabel(data.text, parts);
-    if (matches.length) return matches;
+    const found = inspectLabel(data.text, parts);
+    if (found.matches.length || found.references.length) return found;
     signal.throwIfAborted();
     await worker.setParameters({ tessedit_pageseg_mode: PSM.SINGLE_BLOCK });
     const retry = await worker.recognize(canvas);
-    return readPartLabel(retry.data.text, parts);
+    return inspectLabel(retry.data.text, parts);
   } finally {
     signal.removeEventListener("abort", terminate);
     // The read might have been cancelled while Tesseract was still starting.
@@ -96,7 +96,7 @@ export function Scanner({
   onSelect,
 }: {
   fleet: DemoFleet;
-  onSelect: (part: Part, photo?: string) => void;
+  onSelect: (code: string, photo?: string) => void;
 }) {
   const camera = useRef<HTMLInputElement>(null);
   const library = useRef<HTMLInputElement>(null);
@@ -107,6 +107,7 @@ export function Scanner({
   const [loading, setLoading] = useState(false);
   const [choice, setChoice] = useState("");
   const [matches, setMatches] = useState<Part[]>([]);
+  const [references, setReferences] = useState<string[]>([]);
   useEffect(
     () => () => {
       current.current?.abort();
@@ -114,6 +115,8 @@ export function Scanner({
     [],
   );
   const selected = fleet.parts.find((p) => p.sku === choice);
+  const choose = (code: string) =>
+    onSelect(code, photo && canvas.current ? thumbnail(canvas.current) : undefined);
   async function read(field: HTMLInputElement) {
     const file = field.files?.[0];
     const preview = canvas.current;
@@ -127,6 +130,7 @@ export function Scanner({
     setPhoto(false);
     setLoading(true);
     setMatches([]);
+    setReferences([]);
     setChoice("");
     const timer = window.setTimeout(() => {
       if (signal.aborted) return;
@@ -143,12 +147,15 @@ export function Scanner({
       setMessage("Reading the label on this device…");
       const results = await scanCodes(preview, fleet.parts, signal);
       signal.throwIfAborted();
-      setMatches(results);
-      if (results.length === 1) setChoice(results[0].sku);
+      setMatches(results.matches);
+      setReferences(results.references);
+      if (!results.references.length && results.matches.length === 1) setChoice(results.matches[0].sku);
       setMessage(
-        results.length
-          ? "Check the suggested SKU against the label before continuing."
-          : "No matching SKU found. Retake the label photo or choose the part below.",
+        results.references.length
+          ? "An older or unverified number is on the label. Check the reference before choosing a replacement."
+          : results.matches.length
+            ? "Check the suggested SKU against the label before continuing."
+            : "No matching SKU found. Retake the label photo or choose the part below.",
       );
     } catch (error) {
       if (!signal.aborted)
@@ -209,6 +216,18 @@ export function Scanner({
           {message}
         </p>
       )}
+      {references.map((code) => (
+        <button
+          type="button"
+          key={code}
+          className="secondary"
+          disabled={loading}
+          onClick={() => choose(code)}
+        >
+          <ScanLine size={17} />
+          Check {code} in chat
+        </button>
+      ))}
       {matches.length > 0 && (
         <div className="scan-hits">
           {matches.map((p) => (
@@ -248,7 +267,7 @@ export function Scanner({
         className="primary"
         disabled={loading || !selected}
         onClick={() => {
-          if (selected) onSelect(selected, photo && canvas.current ? thumbnail(canvas.current) : undefined);
+          if (selected) choose(selected.sku);
         }}
       >
         Use {selected?.sku ?? "selected part"} in chat

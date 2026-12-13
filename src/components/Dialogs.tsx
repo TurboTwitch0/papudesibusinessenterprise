@@ -1,6 +1,6 @@
 import { Check, CreditCard, RotateCcw, Search, Truck, X } from "lucide-react";
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
-import { compact, searchableNames } from "@/mock/catalog";
+import { compact, referenceCodes, searchableNames } from "@/mock/catalog";
 import type { DemoFleet, FleetOption, Part, Selection } from "@/mock/schema";
 import { requiredRecord, truckDetails } from "@/mock/selection";
 import { type DemoOrder, fitsTruck, inventory, money, quotePart } from "@/mock/simulation";
@@ -263,12 +263,10 @@ export function Catalog({
         const { available } = inventory(part, selection, orders);
         const q = requiredRecord(quotePart(fleet, selection, part.sku, orders));
         const reference =
-          part.reference &&
-          (compact(part.reference.code) === term || compact(part.reference.description) === term)
+          referenceCodes(part).find((code) => compact(code) === term) ??
+          (part.reference && compact(part.reference.description) === term
             ? part.reference.code
-            : part.sku === "K297277" && term === "k129276"
-              ? "K129276"
-              : undefined;
+            : undefined);
         return (
           <button
             type="button"
@@ -324,7 +322,7 @@ export function DemoSettings({
         <p>
           {confirm === "reset"
             ? `Clear all saved items, requests, orders and archives for ${fleet.name} on this device? This restores the original stock counts.`
-            : "Move current orders to read-only history? This starts a fresh session and releases local stock holds."}
+            : "Move current orders to read-only history? This starts a fresh session and releases local stock holds. The archive keeps the most recent 500 records."}
         </p>
         <button type="button" className="primary" onClick={confirm === "reset" ? onReset : onArchive}>
           {confirm === "reset" ? "Reset this fleet" : "Archive and start fresh"}

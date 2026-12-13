@@ -64,7 +64,7 @@ Switch the company to **Pioneer Transport** to compare another contract and an i
 
 Simulated records use fleet-specific `localStorage` on this browser and origin. Signed orders and holds survive refreshes and tab closure. When storage is blocked, a warning indicates that changes only last in the current page. The same-origin cookie and signing key are required to verify an active history. A checkout URL works only with its matching local record.
 
-Open **JD → Archive current session** to keep a read-only history and start with fresh stock. This also recovers from cleared cookies or a signing key rotation. **JD → Reset Demo Data → Reset this fleet** clears the selected fleet’s saved items, requests, orders and archives. Use only fictional POs and locations. Data is visible to anyone using that browser profile.
+Open **JD → Archive current session** to keep a read-only history and start with fresh stock. Each fleet can hold 100 active records and the latest 500 archived records. Archiving also recovers from cleared cookies or a signing key rotation. **JD → Reset Demo Data → Reset this fleet** clears the selected fleet’s saved items, requests, orders and archives. Use only fictional POs and locations. Data is visible to anyone using that browser profile.
 
 ## Project map
 

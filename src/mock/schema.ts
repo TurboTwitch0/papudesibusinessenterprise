@@ -69,7 +69,9 @@ export const catalogSchema = z.strictObject({
         brand: label,
         oem: sku,
         legacy_sku: sku.optional(),
-        reference: z.strictObject({ code: sku, description: label, note: label }).optional(),
+        reference: z
+          .strictObject({ code: sku, previous: z.array(sku).optional(), description: label, note: label })
+          .optional(),
         warranty_months: z.int().min(1).max(120),
         in_box: label,
         fit_note: label,

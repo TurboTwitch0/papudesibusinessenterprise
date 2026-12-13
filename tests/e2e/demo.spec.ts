@@ -1012,3 +1012,29 @@ test("fleet questions lead directly to hub stock, courier mode and the latest ma
   await expect(page.getByRole("switch")).toBeChecked();
   await expect(page.locator(".counter-reply").last()).toContainText("Roadside is on");
 });
+
+test("a scanned legacy Bendix label needs a reference check and an explicit current SKU choice", async ({
+  page,
+}) => {
+  await button(page, /Scan a part or upload a photo/).click();
+  const buffer = await sharp(
+    Buffer.from(
+      '<svg width="900" height="360" xmlns="http://www.w3.org/2000/svg"><rect width="100%" height="100%" fill="white"/><text x="72" y="214" font-family="DejaVu Sans" font-size="118" font-weight="bold">K070796</text></svg>',
+    ),
+  )
+    .png()
+    .toBuffer();
+  await page.getByLabel("Upload photo").setInputFiles({ name: "older.png", mimeType: "image/png", buffer });
+  await expect(button(page, "Check K070796 in chat")).toBeEnabled({ timeout: 22000 });
+  await expect(sheet(page).getByRole("combobox")).toHaveValue("");
+  await expect(button(page, "Use selected part in chat")).toBeDisabled();
+  await button(page, "Check K070796 in chat").click();
+  await expect(page.locator(".counter-reply")).toContainText("K129276");
+  await expect(page.getByRole("img", { name: "Selected part photo" })).toBeVisible();
+  await expect(quote(page)).toHaveCount(0);
+  await expect(button(page, /Order recommended part|Place order/)).toHaveCount(0);
+  await button(page, "Bendix ADB22X Air Disc Brake Pad Set · K297277").click();
+  await expect(quote(page)).toContainText("K297277");
+  await expect(quote(page)).toContainText("Exact Fit");
+  await expect(page.locator(".order-count")).toHaveText("0");
+});
