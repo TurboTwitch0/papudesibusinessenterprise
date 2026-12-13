@@ -400,6 +400,27 @@ svg {
   font-size: 13.5px;
   line-height: 1.5;
 }
+.try-question {
+  display: inline-flex;
+  align-items: center;
+  vertical-align: baseline;
+  gap: 2px;
+  color: var(--link);
+  min-height: 28px;
+  margin-block: -3px;
+  font-weight: 620;
+  white-space: nowrap;
+}
+.try-question:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.question-list .secondary {
+  text-align: left;
+  justify-content: space-between;
+  padding: 12px 14px;
+  min-height: 52px;
+}
 .bot-icon {
   width: 43px;
   height: 43px;
@@ -1301,4 +1322,18 @@ footer {
 }
 [data-theme="dark"] .composer input::placeholder {
   color: var(--muted);
+}
+
+.request-status {
+  font-size: 0.875rem;
+  font-weight: 560;
+  padding: 10px 0 0;
+}
+.request-status + .composer {
+  margin-top: 10px;
+}
+.assistant .quote .primary:disabled {
+  color: white;
+  cursor: wait;
+  background: #394a61;
 }

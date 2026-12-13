@@ -9,17 +9,12 @@ import {
   ShieldCheck,
   Sun,
 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { DemoFleet, FleetOption, Selection } from "@/mock/schema";
 import { loadSession, storeSession } from "@/mock/session";
-import {
-  cancelDraft,
-  confirmOrder,
-  type DemoOrder,
-  type DemoQuote,
-  finishPayment,
-} from "@/mock/simulation";
-import { Assistant, lookup, type Turn } from "./Assistant";
+import type { DemoOrder } from "@/mock/simulation";
+import { Assistant } from "./Assistant";
+import { askAssistant, type Turn, updateOrder } from "./api";
 import { Catalog, DemoSettings, Dialog, MockCheckout, TruckForm } from "./Dialogs";
 import { OrderHistory } from "./Orders";
 import { TruckBanner, Wordmark } from "./Visuals";
@@ -76,13 +71,22 @@ export function Demo({ directory, fleet, selection: initialSelection }: DemoProp
   const [restored, setRestored] = useState(false);
   const [turns, setTurns] = useState<Turn[]>([]);
   const [error, setError] = useState("");
+  const [status, setStatus] = useState("");
+  const busy = useRef(false);
+  const generation = useRef(0);
   const payment =
     overlay && typeof overlay === "object"
       ? orders.find((o) => o.id === overlay.checkoutId && o.status === "pending")
       : null;
 
   useEffect(() => {
-    setOrders(loadSession(fleet));
+    const saved = loadSession(fleet);
+    setOrders(saved);
+    const linked = window.location.hash.match(/^#checkout-([0-9A-F]{8})$/)?.[1];
+    if (linked && saved.some((o) => o.id === linked && o.status === "pending")) {
+      setView("orders");
+      setOverlay({ checkoutId: linked });
+    }
     setRestored(true);
   }, [fleet]);
 
@@ -90,58 +94,118 @@ export function Demo({ directory, fleet, selection: initialSelection }: DemoProp
     if (restored) storeSession(fleet.company_id, orders);
   }, [restored, fleet.company_id, orders]);
 
-  function ask(input: string) {
-    const next = lookup(fleet, input);
-    setTurns((previous) => [...previous, next]);
-    setOverlay(null);
+  async function run(label: string, operation: () => Promise<void>) {
+    if (busy.current || !restored) return;
+    busy.current = true;
     setError("");
+    setStatus(label);
+    try {
+      await operation();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not reach the assistant. Please try again.");
+    } finally {
+      busy.current = false;
+      setStatus("");
+    }
+  }
+
+  function ask(input: string) {
+    const version = generation.current;
+    setOverlay(null);
+    void run("Checking your fleet’s catalog and policy…", async () => {
+      const next = await askAssistant(input, selection, orders, turns.at(-1)?.answer.quote?.part.sku);
+      if (version === generation.current) setTurns((prev) => [...prev, next]);
+    });
   }
 
   function clearChat() {
+    generation.current++;
     setTurns([]);
     setError("");
   }
 
   function switchHub(hubId: string, sku: string) {
     if (!fleet.hubs.some((h) => h.hub_id === hubId)) return;
-    const next = { ...selection, hub_id: hubId };
-    window.history.replaceState(null, "", `/?${new URLSearchParams(next)}`);
-    setSelection(next);
-    setTurns([lookup(fleet, sku)]);
-    setError("");
+    const version = generation.current;
+    void run("Checking pickup inventory…", async () => {
+      const next = { ...selection, hub_id: hubId };
+      const turn = await askAssistant(sku, next, orders);
+      if (version !== generation.current) return;
+      window.history.replaceState(null, "", `/?${new URLSearchParams(next)}`);
+      setSelection(next);
+      setTurns([turn]);
+    });
   }
 
-  function confirm(turn: Turn, quote: DemoQuote) {
-    if (turn !== turns.at(-1) || turn.matches[0]?.sku !== quote.part.sku) return;
-    try {
-      const result = confirmOrder(fleet, selection, orders, quote, turn.id);
-      setOrders(result);
-      if (quote.due) setOverlay({ checkoutId: turn.id });
-    } catch {
-      setError("That quote changed. Look up the part again to see the latest sample stock and price.");
+  function confirm(turn: Turn) {
+    const proof = turn.answer.proof;
+    if (turn !== turns.at(-1) || !proof || !turn.answer.quote?.canOrder) return;
+    void run("Rechecking your quote…", async () => {
+      const result = await updateOrder({
+        action: "confirm",
+        accepted: true,
+        context: selection,
+        orders,
+        quote: proof,
+      });
+      setOrders(result.orders);
+      if (result.paymentLink && result.order.status === "pending") {
+        window.history.replaceState(null, "", result.paymentLink.url);
+        setOverlay({ checkoutId: result.order.id });
+      }
+    });
+  }
+
+  function close() {
+    if (window.location.hash.startsWith("#checkout-")) {
+      window.history.replaceState(null, "", window.location.pathname + window.location.search);
     }
+    setOverlay(null);
   }
 
   function settle(paid: boolean) {
     if (!payment) return;
-    setOrders((previous) =>
-      paid
-        ? finishPayment(previous, {
-            type: "payment.completed",
-            order_id: payment.id,
-            amount_cents: payment.driver_cents,
-            currency: payment.currency,
-            company_id: fleet.company_id,
-          })
-        : cancelDraft(previous, fleet.company_id, payment.id),
-    );
-    setOverlay(null);
+    void run(paid ? "Completing the simulation…" : "Releasing the hold…", async () => {
+      const result = await updateOrder(
+        paid
+          ? {
+              action: "mock_payment",
+              context: selection,
+              orders,
+              event: {
+                type: "payment.completed",
+                order_id: payment.id,
+                amount_cents: payment.driver_cents,
+                currency: payment.currency,
+                company_id: fleet.company_id,
+              },
+            }
+          : { action: "cancel", context: selection, orders, order_id: payment.id },
+      );
+      setOrders(result.orders);
+      close();
+      const last = turns.at(-1);
+      const sku = last?.answer.quote?.part.sku;
+      if (last && sku === payment.sku && !result.orders.some((o) => o.id === last.id)) {
+        const refreshed = await askAssistant(sku, selection, result.orders);
+        setTurns((previous) =>
+          previous.at(-1) === last
+            ? [...previous.slice(0, -1), { ...refreshed, input: last.input }]
+            : previous,
+        );
+      }
+    });
   }
 
-  const close = () => setOverlay(null);
-  const edit = () => setOverlay("truck");
-  const checkout = (order: DemoOrder) => setOverlay({ checkoutId: order.id });
-
+  function checkout(order: DemoOrder) {
+    if (busy.current) return;
+    setError("");
+    window.history.replaceState(null, "", `#checkout-${order.id}`);
+    setOverlay({ checkoutId: order.id });
+  }
+  const edit = () => {
+    if (!busy.current) setOverlay("truck");
+  };
   return (
     <>
       <header className="site-header">
@@ -178,6 +242,7 @@ export function Demo({ directory, fleet, selection: initialSelection }: DemoProp
             type="button"
             className="profile"
             aria-haspopup="dialog"
+            disabled={!!status}
             onClick={() => setOverlay("settings")}
           >
             <span className="mode">
@@ -201,13 +266,16 @@ export function Demo({ directory, fleet, selection: initialSelection }: DemoProp
             turns={turns}
             orders={orders}
             onAsk={ask}
-            onBrowse={() => setOverlay("catalog")}
+            onBrowse={() => {
+              if (!busy.current) setOverlay("catalog");
+            }}
             onEdit={edit}
             onSwitchHub={switchHub}
             onConfirm={confirm}
             onCheckout={checkout}
             onClear={clearChat}
-            error={error}
+            status={status}
+            error={payment ? "" : error}
           />
         ) : (
           <OrderHistory
@@ -219,6 +287,11 @@ export function Demo({ directory, fleet, selection: initialSelection }: DemoProp
               setView("chat");
             }}
           />
+        )}
+        {view === "orders" && !payment && error && (
+          <p className="blocked" role="alert">
+            {error}
+          </p>
         )}
         <footer>
           <ShieldCheck size={16} /> Demo only. No real orders or payments.
@@ -256,6 +329,12 @@ export function Demo({ directory, fleet, selection: initialSelection }: DemoProp
       )}
       {payment && (
         <Dialog title="Simulated checkout" onClose={close}>
+          {error && (
+            <p className="blocked" role="alert">
+              {error}
+            </p>
+          )}
+          {status && <p role="status">{status}</p>}
           <MockCheckout
             fleet={fleet}
             order={payment}

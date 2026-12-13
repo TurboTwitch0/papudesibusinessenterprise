@@ -11,7 +11,11 @@
     "test": "tsx --conditions=react-server --test tests/*.test.ts",
     "test:e2e": "npm run build && playwright test",
     "check": "npm run lint && npm run typecheck && npm test",
-    "format": "biome format --write src tests *.ts"
+    "format": "biome format --write src tests *.ts",
+    "policies": "node scripts/index-policies.mjs",
+    "predev": "npm run policies",
+    "prebuild": "npm run policies",
+    "pretest": "npm run policies"
   },
   "dependencies": {
     "@fontsource-variable/inter": "5.3.2",
@@ -33,7 +37,8 @@
     "esbuild": "0.28.2",
     "sharp": "0.35.6",
     "tsx": "4.23.16",
-    "typescript": "^5"
+    "typescript": "^5",
+    "unpdf": "3.1.0"
   },
   "engines": {
     "node": ">=22.13.0"

@@ -257,7 +257,8 @@ export function DemoSettings({
         </span>
       </div>
       <p>
-        This local walkthrough matches part names and SKUs to sample data. It doesn’t use a live AI service.
+        Ask “Which parts are fully covered?” or enter a part name or SKU. Then try “What about Memphis?” The
+        assistant checks this fleet’s catalog and policy before showing a quote.
       </p>
       <p>
         All fits, prices, policies, orders, and payments are fictional. Use these examples only when parked.

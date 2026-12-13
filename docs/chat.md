@@ -1,0 +1,82 @@
+# Chat API and fleet policy sources
+
+The client sends one action per request to [POST /api/chat](../src/app/api/chat/route.ts). The same [server handler](../src/agent/handler.ts) powers the Next.js app and the private Sites build. Only local sample orders and simulated payments are available.
+
+## Run one quote
+
+Start the app with `npm run dev` from the project root. Open a second terminal in that directory, then run this command. No order is created.
+
+```sh
+curl --fail-with-body http://localhost:3000/api/chat \
+  --header 'Content-Type: application/json' \
+  --data '{"action":"ask","context":{"company_id":"summit","unit_number":"4821","hub_id":"DAL"},"message":"What do I pay for brake pads?"}'
+```
+
+The expected SKU is `BP-4707`. The response contains `quote.part.price_cents` of 18450, `quote.stock.available` of 6, `quote.due` of 3500, and section 1.2 of `SF-MAINT-01`. All amounts use integer USD cents. The server returns a short-lived `proof` only for orderable quotes.
+
+## Request and response contracts
+
+Each request includes `context` with a fleet, unit and hub. The server resolves the truck’s make, model and year from that selection. Include the current fleet’s `orders` array on each request after creating a draft or order. Keep the same browser session. See [contracts.ts](../src/agent/contracts.ts) for the Zod schema and [api.ts](../src/components/api.ts) for the TypeScript client.
+
+| Action | Additional input | Result |
+| --- | --- | --- |
+| `ask` | `message` with 1–240 characters and optional `previous_sku` | An answer with a list of choices or one quote, its coverage citation and eligible proof |
+| `confirm` | `accepted` set to `true` and `quote` set to the exact returned `proof` | A fleet-covered order or a pending draft and a local `paymentLink` for the driver’s exact share |
+| `mock_payment` | `event` with `type` set to `payment.completed`, `company_id`, `order_id`, `amount_cents` and `currency` set to `USD` | The matching pending order becomes confirmed and consumes one held unit |
+| `cancel` | `order_id` of a pending draft | The hold is released and the draft becomes cancelled |
+
+The `tools` field records the operations applied to the request. A selection requiring clarification has no order or payment actions. The browser replaces its per-fleet history with the returned `orders` after each mutation. For an example of the full exchange including cookie handling, see the [HTTP tests](../tests/agent.test.ts).
+
+| Status | Meaning |
+| --- | --- |
+| 400 | Missing or unexpected fields, invalid context or missing explicit acceptance |
+| 403 | Cross-site browser request |
+| 404 | No matching listing or order in the selected demo fleet |
+| 409 | A quote, history record or payment event conflicts with the current state |
+| 413 | Body larger than 64 KiB |
+| 415 | Expected `application/json` |
+| 503 | Mock mode is disabled |
+
+The request contents are limited to 100 sample orders and the selected fleet’s allowed listings. Responses use `Cache-Control: private, no-store`. The `ot_demo` session cookie is HttpOnly, scoped to the chat path and marked Secure over HTTPS. A server-only per-build key signs quotes and order records together with the session nonce. Set `MOCK_SIGNING_SECRET` to a private random value only if sample sessions need to survive rebuilds. Never commit secrets.
+
+A quote binds its identifier, expiry, selection, truck, SKU, displayed stock, amounts, fit and policy reference. The server computes a new quote and checks its signature at confirmation. A repeated successful confirmation or settlement against the same current history returns the existing order. Each history record is checked against its signature and the current fixtures. Users can still clear or replay a previous valid history. The history is a tab-local simulation with no shared reservation service or authenticated fleet membership. It must never be connected directly to real fulfillment.
+
+## How questions are answered
+
+- Exact names, aliases and SKU codes resolve locally. Ambiguous matches, misspellings and similar descriptions produce buttons. The [local search](../src/agent/suggestions.ts) uses term frequency and inverse document frequency with cosine similarity over the current fleet’s allowed descriptions. A suggestion needs two overlapping terms and a minimum score of 0.62.
+- Follow-ups use the last quoted SKU. Ask `Is it covered?` to see the source title and format, or `What about Memphis?` to compare pickup locations from the default selection.
+- [check_part_catalog](../src/mock/simulation.ts) is the only source for price, fit and stock. [check_company_policy](../src/agent/policy.ts) searches the matching company and document version for a verified passage. The structured rule controls the calculation. No language model sets costs, availability, eligibility, order state or payment amounts.
+- A $0 share creates a confirmed `fleet-covered` order. A positive share creates a `driver-share` draft. Its same-origin checkout URL only opens a simulation in the current tab. The event used to complete the simulation has no connection to Square. Approval requirements, missing terms, incompatibility and stockouts prevent checkout.
+
+## Review policy material
+
+The compiler runs automatically before development, builds, and unit tests. Run `npm run policies` to regenerate [passages.json](../data/mock/policies/passages.json) immediately. Each company needs one reviewed structured JSON policy and exactly one matching text-layer PDF or Markdown document under [documents](../data/mock/policies/documents/). The base filename matches `company_id`.
+
+A source begins with the exact title, company, document ID and version. Each section uses a section number or letter plus number, a pipe and a category. This is an excerpt from the Summit example.
+
+```markdown
+# Summit Freight maintenance policy
+
+summit / SF-MAINT-01 / 1.0
+
+## 1.1 | oil_filter
+
+Summit covers 100% of a replacement oil filter for routine service.
+```
+
+PDF headings can omit the Markdown markers. The build extracts selectable text locally with `unpdf`. It rejects missing or duplicate sources, empty text layers, inconsistent document identities, missing sections and excerpts that differ from the reviewed rule. Line breaks and repeated whitespace are normalized. Scans need transcription and review first. The compiler checks consistency of the quoted text. A human reviewer must check that the structured percentages, deductibles and conditions accurately reflect that text. No user-uploaded file or arbitrary server path is accepted at runtime.
+
+## Optional model adapters
+
+Keep `ENABLE_REMOTE_AI=false` and `AI_PROVIDER=mock` to use the free, self-contained flow. Tests use simulated responses. The public demo has no external inference enabled.
+
+For a separate development experiment, the [provider wrapper](../src/agent/provider.ts) requires all of the following settings before it can make a network request.
+
+| Setting | Supported value |
+| --- | --- |
+| `ENABLE_REMOTE_AI` | Explicit `true` |
+| `AI_PROVIDER` | `gemini`, `groq` or `openai` |
+| `AI_MODEL` | A model available on the chosen account that supports JSON responses |
+| Matching server credential | `GEMINI_API_KEY`, `GROQ_API_KEY` or `OPENAI_API_KEY` |
+
+An enabled provider can receive an unmatched message verbatim, along with allowed SKUs, names and aliases. It receives no extra order, truck, price, stock, policy or payment fields. Never include confidential data in messages. The only accepted output is a suggestion for one allowed SKU. An unexpected response, unlisted SKU, error or timeout falls back to local clarification. Providers may bill for usage. Leave remote inference disabled for zero-cost testing.

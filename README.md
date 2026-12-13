@@ -1,8 +1,10 @@
 # OrbitTrucks
 
+**[Open the demo](https://orbittrucks.vercel.app/)** · [How the assistant works](docs/architecture.md) · [Chat API and policy sources](docs/chat.md)
+
 Try a truck parts quote, check a sample fleet policy, and simulate an order with a mobile-first driver assistant. The Next.js App Router project includes the sample data, fonts, and artwork. It needs **no account, API key, subscription, domain, or payment card**.
 
-All in-app data is fictional. Use the demo while parked. Do not rely on the sample fitment, inventory, or policies for real maintenance decisions.
+This Phase 2 release checks the selected fleet’s catalog and a reviewed policy before quoting. It runs locally with deterministic tools and text search. Remote AI is off by default. All in-app data is fictional. Use the demo while parked. Do not rely on sample fitment, inventory, or policies for real maintenance decisions.
 
 [Phone view](docs/mobile.png) · [Example quote](docs/quote.png) · [Desktop view](docs/desktop.png) · [Night mode](docs/night.png)
 
@@ -10,10 +12,10 @@ All in-app data is fictional. Use the demo while parked. Do not rely on the samp
 
 Use [Node.js 24 LTS](https://nodejs.org/) with npm. Node 22.13 is the configured minimum. If you use nvm, run `nvm use` inside the project after installing Node 24. The first install needs access to the npm registry.
 
-Unzip the project. In a terminal in the directory that contains `papudesibusinessenterprise`, run these commands.
+Unzip the project, or clone the [GitHub repository](https://github.com/TurboTwitch0/papudesibusinessenterprise) into a folder named `orbittrucks`. From the parent directory, run these commands.
 
 ```sh
-cd papudesibusinessenterprise
+cd orbittrucks
 cp .env.example .env.local
 npm ci
 npm run dev
@@ -29,12 +31,14 @@ The [environment template](.env.example) enables local data. All provider creden
 
 The default selection is Summit Freight, unit **#4821**, a 2023 Freightliner Cascadia with Dallas pickup. Switch on **Night mode** in the header for a darker display. The app remembers this preference on your device.
 
-1. Choose **Brake pads** or type `How much are brake pads?`. Check the $184.50 total, $149.50 fleet contribution, and $35.00 driver share. No order exists yet.
+1. Choose **Brake pads** or type `How much are brake pads?`. Check the $184.50 total, $149.50 fleet contribution, and $35.00 driver share. Ask `Is it covered?` to see the document title and section. No order exists yet.
 2. Select **Confirm order**. The simulated checkout holds one item. Close it to see a pending draft in **My orders**, or select **Simulate payment of $35.00** to complete it. Cancelling a draft releases the hold.
 3. Start a **New chat** with the pencil button. Select **Oil filter**. Confirming the $0.00 driver share produces a fleet-covered order with no checkout.
 4. Select the truck name and switch to **Pioneer Transport**. Look up `OF-1842` again. This fleet pays a different catalog price and applies a $12.00 deductible. Its history is separate.
 
-The text box matches names, aliases, and SKUs from a small catalog. Try `filter` to get a choice. **Browse all parts** lets you search by name or SKU and filter for parts that fit and are available. Open **Other pickup locations** on a quote to switch hubs and get a fresh quote without submitting an order. Only the confirmation button can create a sample order. No AI model or live inventory service runs in Phase 1.
+Choose **Try a question** to get started, or type `Which parts are fully covered and in stock?`. Ask `What about Memphis?` after a quote at Summit’s Dallas hub. The assistant shows other pickup locations and waits for you to choose before switching. Try `front axle pads`, `oil filtter` or `filter` for suggestions. **Browse all parts** searches by name, alias and SKU. Its checkbox shows compatible parts in stock.
+
+Only the active quote’s confirmation button creates a sample order. A quote lasts ten minutes. **Refresh quote** checks the current price and stock again. Typed consent, a suggested part and a model response can never submit an order.
 
 ### Additional test cases
 
@@ -49,12 +53,12 @@ The text box matches names, aliases, and SKUs from a small catalog. Try `filter`
 | `ALT-160` | Absent from Summit’s catalog. Available to Pioneer |
 | `OF-1842` on Summit unit #6174 | Incompatible truck, no order button |
 
-**Reset** by opening the **JD** profile and choosing **Reset local demo** → **Reset this fleet**. Orders and stock changes normally survive a refresh in this tab through `sessionStorage`. They are isolated by fleet, never shared with other drivers, and disappear when you close the tab. If browser storage is unavailable, the current page still works in memory. Changing context starts a new conversation. Chat text is never saved to disk by the app.
+**Reset** by opening the **JD** profile and choosing **Reset local demo** → **Reset this fleet**. Orders and stock changes normally survive a refresh in this tab through `sessionStorage`. They are isolated by fleet and disappear when you close the tab. A same-origin session cookie binds signed quotes and history to the demo session. If cookies are cleared or the deployment has changed, reset the sample fleet to get fresh quotes. A checkout link reopens its pending order only in a tab with the matching history. Chat messages stay in memory while the conversation is open.
 
 ## Project map
 
 ```text
-papudesibusinessenterprise/
+orbittrucks/
 ├── .env.example               Local mode and blank provider fields
 ├── .nvmrc                     Recommended Node version
 ├── package.json               Commands and dependencies
@@ -66,12 +70,25 @@ papudesibusinessenterprise/
 │   ├── companies.json         Fleet IDs, trucks, hubs, allowed SKUs, negotiated prices
 │   ├── parts.json             Part catalog, fitment, hub counts and USD prices
 │   └── policies/
+│       ├── documents/         Summit Markdown and Pioneer text-layer PDF
+│       ├── passages.json      Generated and checked policy excerpts
 │       ├── summit.json        Summit’s sample policy and rules
 │       └── pioneer.json       Pioneer’s sample policy and rules
 ├── public/                    Local truck and parts imagery
+├── scripts/index-policies.mjs Parse and verify reviewed document sections
 ├── src/
 │   ├── app/                   App Router page, layout, styles and icon
-│   ├── components/            Local walkthrough, catalog, dialogs and receipts
+│   │   └── api/chat/route.ts  POST endpoint for questions and sample order actions
+│   ├── agent/
+│   │   ├── contracts.ts       Strict request schemas and response types
+│   │   ├── handler.ts         Request limits and server-side context checks
+│   │   ├── intent.ts          Intent, context conflicts and follow-ups
+│   │   ├── suggestions.ts     Local text matching against allowed part descriptions
+│   │   ├── provider.ts        System prompt and optional model adapters
+│   │   ├── policy.ts          Company-scoped section retrieval
+│   │   ├── session.ts         Quote expiry and history signatures
+│   │   └── orchestrator.ts    Quote, confirmation, cancellation and settlement
+│   ├── components/            Chat, catalog, dialogs, API client and receipts
 │   └── mock/
 │       ├── schema.ts          Zod schemas and TypeScript types
 │       ├── data.ts            Server-only imports of allowed JSON files
@@ -80,12 +97,15 @@ papudesibusinessenterprise/
 │       ├── simulation.ts      Sample quotes, holds, orders and payment events
 │       └── session.ts         Per-tab demo history and replay
 ├── tests/
+│   ├── agent.test.ts          HTTP boundaries, provider stubs and order safeguards
+│   ├── documents.test.ts      Policy compilation and conflicting source checks
 │   ├── fixtures.test.ts       Data validation and company isolation
 │   ├── simulation.test.ts     Cost, fitment and state transition checks
 │   └── e2e/demo.spec.ts       Phone and desktop browser flows
 ├── playwright.config.ts       Local mock-on and mock-off test servers
 └── docs/
     ├── architecture.md       Data model, scaffold commands and phase boundaries
+    ├── chat.md               Endpoint examples, settings and policy file format
     └── *.png                 Phone, quote and desktop previews
 ```
 
@@ -93,6 +113,7 @@ papudesibusinessenterprise/
 
 | Command | What it runs |
 | --- | --- |
+| `npm run policies` | Validates Markdown and PDF text against structured coverage rules |
 | `npm run check` | Biome lint, Next.js route types, TypeScript, and the local unit tests |
 | `npm run build` | Creates a production-optimized **local demo** build |
 | `npm start` | Serves the most recent build on localhost |
@@ -104,4 +125,4 @@ Browser tests use the installed Chromium at `/usr/bin/chromium` when available. 
 
 [Architecture and setup notes](docs/architecture.md) cover the data contracts, exact blank-project scaffold commands, and where the later platforms fit.
 
-This version demonstrates the local ordering flow. It needs no external services. All data is fictional and isolated by browser tab. Never enter personal, payment, or real fleet information into the demo.
+Phase 1 and Phase 2 run with no external services. OpenAI, Gemini and Groq adapters are optional. Tests exercise their request and response handling with local doubles. Shopify and Square Sandbox connections are reserved for Phase 3. The only checkout here is a simulation. Never enter personal, payment, or real fleet information into the demo.

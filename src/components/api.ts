@@ -1,0 +1,42 @@
+import type { AssistantAnswer, ChatInput, ChatResponse, OrderResult } from "@/agent/contracts";
+import type { Selection } from "@/mock/schema";
+import type { DemoOrder } from "@/mock/simulation";
+
+async function request(body: ChatInput): Promise<ChatResponse> {
+  let response: Response;
+  try {
+    response = await fetch("/api/chat", {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(12000),
+    });
+  } catch {
+    throw new Error("Connection interrupted. Reconnect and try again. No live order or payment was made.");
+  }
+  const data = await response.json().catch(() => null);
+  if (!response.ok || !data)
+    throw new Error(data?.error ?? "The assistant is temporarily unavailable. Try again.");
+  return data;
+}
+
+export type Turn = { id: string; input: string; answer: AssistantAnswer };
+
+export async function askAssistant(
+  input: string,
+  context: Selection,
+  orders: DemoOrder[],
+  previous_sku?: string,
+): Promise<Turn> {
+  const answer = await request({ action: "ask", context, orders, message: input, previous_sku });
+  if (answer.kind !== "answer") throw new Error("The assistant returned an unexpected response.");
+  const id = answer.proof?.id ?? `reply-${crypto.getRandomValues(new Uint32Array(2)).join("-")}`;
+  return { id, input, answer };
+}
+
+export async function updateOrder(input: Exclude<ChatInput, { action: "ask" }>): Promise<OrderResult> {
+  const result = await request(input);
+  if (result.kind !== "order") throw new Error("The demo order could not be updated.");
+  return result;
+}

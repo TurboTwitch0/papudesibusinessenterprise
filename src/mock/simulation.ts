@@ -67,6 +67,7 @@ export type DemoOrder = Selection & {
   currency: "USD";
   status: "pending" | "confirmed" | "cancelled";
   tag: "fleet-covered" | "driver-share";
+  seal?: string;
 };
 
 /** Inventory is private to the current tab and demo fleet. Drafts hold one item until paid or cancelled. */
@@ -80,7 +81,7 @@ export function inventory(part: Part, context: Selection, orders: DemoOrder[]) {
   return { onHand, held, available: onHand - held };
 }
 
-export function quotePart(fleet: DemoFleet, context: Selection, sku: string, orders: DemoOrder[]) {
+export function check_part_catalog(fleet: DemoFleet, context: Selection, sku: string, orders: DemoOrder[]) {
   if (context.company_id !== fleet.company_id || fleet.policy.company_id !== fleet.company_id) return null;
   const truck = fleet.trucks.find((t) => t.unit_number === context.unit_number);
   const hub = fleet.hubs.find((h) => h.hub_id === context.hub_id);
@@ -89,19 +90,27 @@ export function quotePart(fleet: DemoFleet, context: Selection, sku: string, ord
 
   const fits = fitsTruck(part, truck);
   const stock = inventory(part, context, orders);
-  const rule = fleet.policy.rules.find((r) => r.category === part.category);
+  return { ...context, part, truck, hub, fits, stock };
+}
+
+export type Listing = NonNullable<ReturnType<typeof check_part_catalog>>;
+
+export function pricedQuote(listing: Listing, rule: DemoFleet["policy"]["rules"][number] | undefined) {
+  const { fits, stock, part } = listing;
   const due = fits && rule ? driverShare(part.price_cents, rule.coverage) : null;
   return {
-    ...context,
-    part,
-    truck,
-    hub,
-    fits,
-    stock,
+    ...listing,
     rule,
     due,
     canOrder: fits && stock.available > 0 && due !== null,
   };
+}
+
+export function quotePart(fleet: DemoFleet, context: Selection, sku: string, orders: DemoOrder[]) {
+  const listing = check_part_catalog(fleet, context, sku, orders);
+  if (!listing) return null;
+  const rule = fleet.policy.rules.find((r) => r.category === listing.part.category);
+  return pricedQuote(listing, rule);
 }
 
 export type DemoQuote = NonNullable<ReturnType<typeof quotePart>>;

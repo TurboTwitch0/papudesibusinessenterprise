@@ -1,4 +1,6 @@
 import { CircleCheck, CircleSlash, Clock3, PackageOpen, ShieldCheck } from "lucide-react";
+import { useEffect, useState } from "react";
+import type { AssistantAnswer } from "@/agent/contracts";
 import type { DemoFleet } from "@/mock/schema";
 import { requiredRecord, truckDetails } from "@/mock/selection";
 import { type DemoOrder, type DemoQuote, inventory, money } from "@/mock/simulation";
@@ -8,6 +10,9 @@ export function QuoteCard({
   fleet,
   quote,
   orders,
+  answer,
+  busy,
+  onRefresh,
   onSwitchHub,
   onConfirm,
   onEdit,
@@ -15,11 +20,22 @@ export function QuoteCard({
   fleet: DemoFleet;
   quote: DemoQuote;
   orders: DemoOrder[];
+  answer: AssistantAnswer;
+  busy: boolean;
+  onRefresh: () => void;
   onSwitchHub: (hubId: string, sku: string) => void;
   onConfirm: () => void;
   onEdit: () => void;
 }) {
   const { part, fits, truck, stock, hub, rule, due, canOrder } = quote;
+  const source = answer.citation;
+  const expires = answer.proof?.expires_at;
+  const [expired, setExpired] = useState(false);
+  useEffect(() => {
+    if (!expires) return;
+    const handle = window.setTimeout(() => setExpired(true), Math.max(0, expires - Date.now()));
+    return () => window.clearTimeout(handle);
+  }, [expires]);
   const alternatives = fleet.hubs
     .filter((h) => h.hub_id !== hub.hub_id)
     .map((h) => ({
@@ -42,6 +58,7 @@ export function QuoteCard({
 
   return (
     <section className="quote" aria-label="Part quote">
+      {answer.message && <p className="blocked">{answer.message}</p>}
       <div className="product-line">
         <PartPhoto part={part} />
         <div>
@@ -62,15 +79,20 @@ export function QuoteCard({
           {stock.held > 0 && ` (${stock.held} held for payment)`}
         </li>
       </ul>
-      {fits && rule && (
+      {fits && rule && source && (
         <div className="policy-box">
           <strong>
             <ShieldCheck size={17} /> {fleet.name} coverage
           </strong>
-          <p>{rule.text}</p>
+          <p>{source.excerpt}</p>
           <small>
-            {fleet.policy.document_id} · v{fleet.policy.version} · §{rule.section}
+            {source.document_id} · v{source.version} · §{source.section}
           </small>
+          {answer.showPolicy && (
+            <small>
+              {source.title} · {source.format === "pdf" ? "PDF" : "Markdown"}
+            </small>
+          )}
         </div>
       )}
       {fits && (
@@ -92,8 +114,12 @@ export function QuoteCard({
         </dl>
       )}
       {blocked && <p className="blocked">{blocked}</p>}
-      {fits && due !== null && alternatives.length > 0 && (
-        <details key={hub.hub_id} className="hub-choices" open={stock.available === 0}>
+      {fits && (due !== null || answer.showLocations) && alternatives.length > 0 && (
+        <details
+          key={hub.hub_id}
+          className="hub-choices"
+          open={stock.available === 0 || answer.showLocations}
+        >
           <summary>Other pickup locations</summary>
           {alternatives.map((other) => (
             <div key={other.hub_id}>
@@ -114,8 +140,18 @@ export function QuoteCard({
           ))}
         </details>
       )}
-      {canOrder && due !== null && (
-        <button type="button" className="primary" onClick={onConfirm}>
+      {canOrder && expired && (
+        <>
+          <p className="blocked" role="status">
+            This quote expired. Check the price and stock again before confirming.
+          </p>
+          <button type="button" className="secondary" disabled={busy} onClick={onRefresh}>
+            Refresh quote
+          </button>
+        </>
+      )}
+      {canOrder && due !== null && !expired && (
+        <button type="button" className="primary" disabled={busy || !answer.proof} onClick={onConfirm}>
           {due === 0 ? "Confirm fleet order" : `Confirm order · ${money(due)} due`}
         </button>
       )}

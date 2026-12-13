@@ -1,7 +1,7 @@
 import type { DemoFleet } from "./schema";
 import { confirmOrder, type DemoOrder, quotePart } from "./simulation";
 
-const storageKey = (companyId: string) => `orbittrucks:mock:v1:${companyId}`;
+const storageKey = (companyId: string) => `orbittrucks:mock:v2:${companyId}`;
 
 // Rebuild saved orders against the scoped fixtures, ignoring foreign or stale records.
 export function restoreOrders(fleet: DemoFleet, records: unknown): DemoOrder[] {
@@ -28,6 +28,9 @@ export function restoreOrders(fleet: DemoFleet, records: unknown): DemoOrder[] {
       continue;
     orders = confirmOrder(fleet, entry, orders, quote, entry.id);
     orders[orders.length - 1].status = entry.status;
+    if (typeof entry.seal === "string" && /^[0-9a-f]{64}$/.test(entry.seal)) {
+      orders[orders.length - 1].seal = entry.seal;
+    }
   }
   return orders;
 }

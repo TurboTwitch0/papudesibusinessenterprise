@@ -135,6 +135,9 @@ test("switching fleets changes prices, coverage, allowed SKUs and history", asyn
   await expect(quote(page)).toContainText("PT-SERVICE-02");
   await expect(quote(page)).toContainText("$48.95");
   await expect(quote(page)).toContainText("$12.00");
+  await ask(page, "Is it covered?");
+  await expect(quote(page)).toContainText("Pioneer Transport sample service policy · PDF");
+  await expect(quote(page)).not.toContainText("SF-MAINT-01");
   await changeTruck(page);
   await page.getByLabel("Fleet company").selectOption("summit");
   await button(page, "Use this truck").click();
@@ -289,4 +292,102 @@ test("an alternative pickup location produces a new quote before ordering", asyn
   await button(page, "Assistant").click();
   await button(page, "Confirm fleet order").click();
   await expect(page.getByRole("article")).toContainText("Memphis, TN pickup");
+});
+
+test("guided policy questions cite the active fleet and allow pickup follow-ups", async ({ page }) => {
+  await button(page, "Try a question").click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toContainText("Summit Freight");
+  await checkAccessibility(page);
+  await button(page, "Which parts are fully covered?").click();
+  await expect(page.getByRole("log")).toContainText("Your fleet covers these parts in full");
+  await expect(button(page, /Brake pads/)).toHaveCount(0);
+  await button(page, /^Oil filter/).click();
+  await expect(quote(page)).toContainText("§1.1");
+  await ask(page, "Why is it covered?");
+  await expect(quote(page)).toContainText("Summit Freight maintenance policy");
+  await ask(page, "What about Memphis?");
+  await expect(quote(page)).toContainText("Your pickup is still Dallas");
+  await expect(button(page, "Confirm fleet order")).toHaveCount(0);
+  await button(page, "Use Memphis").click();
+  await expect(quote(page)).toContainText("Memphis, TN pickup");
+  await expect(quote(page)).toContainText("5 in stock");
+  await expect(button(page, "Confirm fleet order")).toBeEnabled();
+});
+
+test("the assistant suggests typo corrections and blocks conflicting fleet requests", async ({ page }) => {
+  await ask(page, "oil filtter");
+  await expect(page.getByRole("log")).toContainText("Did you mean");
+  await expect(quote(page)).toHaveCount(0);
+  await button(page, /^Oil filter/).click();
+  await expect(quote(page)).toContainText("SF-MAINT-01");
+  await ask(page, "What does Pioneer cover for oil filters?");
+  await expect(page.getByRole("log")).toContainText("different fleet");
+  await expect(page.getByRole("log")).not.toContainText("PT-SERVICE-02");
+  await expect(quote(page)).toHaveCount(0);
+  await expect(button(page, /Confirm/)).toHaveCount(0);
+});
+
+test("a draft link reopens in the same tab and clears after simulated completion", async ({ page }) => {
+  await ask(page, "BP4707");
+  await button(page, /Confirm order/).click();
+  await expect(page.getByRole("dialog")).toContainText("Simulated checkout");
+  await expect(page).toHaveURL(/hub_id=DAL#checkout-[0-9A-F]{8}$/);
+  await page.reload({ waitUntil: "networkidle" });
+  await expect(page.getByRole("dialog")).toContainText("$35.00");
+  await button(page, "Simulate payment of $35.00").click();
+  await expect(page.getByRole("article")).toContainText("Order confirmed");
+  await expect(page).not.toHaveURL(/#checkout-/);
+  await page.reload({ waitUntil: "networkidle" });
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await button(page, "My orders").click();
+  await expect(page.getByRole("article")).toHaveCount(1);
+  await expect(page.getByRole("article")).toContainText("Simulated payment of $35.00 received.");
+});
+
+test("disabled API, session cookie and explicit order acceptance are enforced in the Next.js build", async ({
+  request,
+}) => {
+  const context = { company_id: "summit", unit_number: "4821", hub_id: "DAL" };
+  const data = { action: "ask", context, message: "Brake pads" };
+  const off = await request.post("http://127.0.0.1:3101/api/chat", { data });
+  expect(off.status()).toBe(503);
+  const response = await request.post("/api/chat", { data });
+  expect(response.ok()).toBe(true);
+  expect(response.headers()["set-cookie"]).toContain("HttpOnly");
+  expect(response.headers()["cache-control"]).toContain("no-store");
+  const answer = await response.json();
+  expect(answer.quote.due).toBe(3500);
+  const confirmation = { action: "confirm", context, quote: answer.proof };
+  expect((await request.post("/api/chat", { data: confirmation })).status()).toBe(400);
+  const accepted = await request.post("/api/chat", { data: { ...confirmation, accepted: true } });
+  expect((await accepted.json()).paymentLink.amount_cents).toBe(3500);
+});
+
+test("expired quote buttons can be refreshed without submitting an order", async ({ page }) => {
+  await page.clock.install();
+  await ask(page, "BP-4707");
+  await expect(button(page, /Confirm order/)).toBeVisible();
+  await page.clock.fastForward("11:00");
+  await expect(quote(page)).toContainText("This quote expired");
+  await expect(button(page, /Confirm order/)).toHaveCount(0);
+  // The clock in the server process stays at wall time.
+  await page.clock.setFixedTime(new Date());
+  await button(page, "Refresh quote").click();
+  await expect(button(page, /Confirm order/)).toBeEnabled();
+  await button(page, "My orders").click();
+  await expect(page.getByText("No orders yet")).toBeVisible();
+});
+
+test("stock and coverage filters work together and described parts require a choice", async ({ page }) => {
+  await ask(page, "Which parts are fully covered and in stock?");
+  await expect(page.getByRole("log")).toContainText("Only parts in stock");
+  await expect(button(page, /^Oil filter/)).toBeVisible();
+  await expect(button(page, /^Battery/)).toHaveCount(0);
+  await expect(button(page, /^Brake pads/)).toHaveCount(0);
+  await ask(page, "Can you check front axle pads?");
+  await expect(page.getByRole("log")).toContainText("Pick a match");
+  await expect(button(page, /Confirm/)).toHaveCount(0);
+  await button(page, /^Brake pads/).click();
+  await expect(quote(page)).toContainText("$35.00");
 });

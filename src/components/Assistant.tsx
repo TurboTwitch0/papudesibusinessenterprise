@@ -1,26 +1,12 @@
-import { ChevronDown, LayoutGrid, Send, SquarePen } from "lucide-react";
+import { ArrowUpRight, ChevronDown, LayoutGrid, Send, SquarePen } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { DemoFleet, Part, Selection } from "@/mock/schema";
 import { truckDetails } from "@/mock/selection";
-import {
-  type DemoOrder,
-  type DemoQuote,
-  fitsTruck,
-  inventory,
-  matchParts,
-  money,
-  quotePart,
-} from "@/mock/simulation";
+import { type DemoOrder, fitsTruck, inventory, money } from "@/mock/simulation";
+import type { Turn } from "./api";
+import { Dialog } from "./Dialogs";
 import { QuoteCard, Receipt } from "./Orders";
 import { AssistantIcon, PartPhoto } from "./Visuals";
-
-export type Turn = { id: string; input: string; matches: Part[] };
-
-export function lookup(fleet: DemoFleet, input: string): Turn {
-  const matches = matchParts(fleet.parts, input);
-  const id = crypto.getRandomValues(new Uint32Array(1))[0].toString(16).toUpperCase().padStart(8, "0");
-  return { id, input, matches };
-}
 
 function Welcome({
   fleet,
@@ -36,15 +22,53 @@ function Welcome({
   onBrowse: () => void;
 }) {
   const { truck } = truckDetails(fleet, selection);
+  const [showQuestions, setShowQuestions] = useState(false);
   return (
     <>
       <div className="welcome">
         <AssistantIcon />
         <div>
           <h1>What part do you need?</h1>
-          <p>Check fit, pickup availability and what your fleet pays.</p>
+          <p>
+            Check fit, stock and fleet coverage.{" "}
+            <button
+              type="button"
+              className="try-question"
+              aria-haspopup="dialog"
+              onClick={() => setShowQuestions(true)}
+            >
+              Try a question <ArrowUpRight size={15} />
+            </button>
+          </p>
         </div>
       </div>
+      {showQuestions && (
+        <Dialog title="Try a question" onClose={() => setShowQuestions(false)}>
+          <div className="stack question-list">
+            <p>
+              Check {fleet.name}’s catalog for unit #{truck.unit_number}.
+            </p>
+            {[
+              "Which parts are fully covered?",
+              "Which parts are in stock?",
+              "Which parts require approval?",
+              "Where can I pick up a battery?",
+            ].map((question) => (
+              <button
+                type="button"
+                className="secondary"
+                key={question}
+                onClick={() => {
+                  setShowQuestions(false);
+                  onAsk(question);
+                }}
+              >
+                {question} <ArrowUpRight size={17} />
+              </button>
+            ))}
+          </div>
+        </Dialog>
+      )}
       <div className="section-head popular-head">
         <h2>Popular parts</h2>
         <button type="button" className="text-button" onClick={onBrowse} aria-haspopup="dialog">
@@ -75,21 +99,19 @@ function Welcome({
 }
 
 function Choices({
+  message,
   matches,
   onAsk,
   onBrowse,
 }: {
+  message: string;
   matches: Part[];
   onAsk: (text: string) => void;
   onBrowse: () => void;
 }) {
   return (
     <div className="choices">
-      <p>
-        {matches.length
-          ? "I found a few matches. Which part should I check?"
-          : "I couldn’t match that to a part in this fleet’s demo catalog. Try a part name or SKU, like “oil filter” or “BP-4707”."}
-      </p>
+      <p>{message}</p>
       <div>
         {matches.map((part) => (
           <button type="button" className="secondary" key={part.sku} onClick={() => onAsk(part.sku)}>
@@ -118,6 +140,7 @@ export function Assistant({
   onConfirm,
   onCheckout,
   onClear,
+  status,
   error,
 }: {
   fleet: DemoFleet;
@@ -128,20 +151,18 @@ export function Assistant({
   onBrowse: () => void;
   onEdit: () => void;
   onSwitchHub: (hubId: string, sku: string) => void;
-  onConfirm: (turn: Turn, quote: DemoQuote) => void;
+  onConfirm: (turn: Turn) => void;
   onCheckout: (order: DemoOrder) => void;
   onClear: () => void;
   error: string;
+  status: string;
 }) {
   const [draft, setDraft] = useState("");
   const input = useRef<HTMLInputElement>(null);
   const log = useRef<HTMLDivElement>(null);
   const { truck, hub } = truckDetails(fleet, selection);
   const last = turns.at(-1);
-  // Cancelling an earlier draft may release the last item for the current quote.
-  const currentQuote =
-    last?.matches.length === 1 ? quotePart(fleet, selection, last.matches[0].sku, orders) : null;
-
+  const currentQuote = last?.answer.quote;
   useEffect(() => {
     if (!last || !log.current) return;
     const latest = log.current.lastElementChild as HTMLElement;
@@ -154,7 +175,7 @@ export function Assistant({
   }, [last]);
 
   function submit(text: string) {
-    if (!text.trim()) return;
+    if (!text.trim() || status) return;
     onAsk(text.trim());
     setDraft("");
     input.current?.blur();
@@ -207,17 +228,25 @@ export function Assistant({
                       fleet={fleet}
                       quote={currentQuote}
                       orders={orders}
+                      answer={turn.answer}
+                      busy={Boolean(status)}
+                      onRefresh={() => submit(currentQuote.part.sku)}
                       onSwitchHub={onSwitchHub}
-                      onConfirm={() => onConfirm(turn, currentQuote)}
+                      onConfirm={() => onConfirm(turn)}
                       onEdit={onEdit}
                     />
                   ) : turn === last ? (
-                    <Choices matches={turn.matches} onAsk={submit} onBrowse={onBrowse} />
+                    <Choices
+                      message={turn.answer.message}
+                      matches={fleet.parts.filter((p) => turn.answer.options.includes(p.sku))}
+                      onAsk={submit}
+                      onBrowse={onBrowse}
+                    />
                   ) : (
                     <p className="past-turn">
-                      {turn.matches.length === 1
-                        ? `${turn.matches[0].name} · ${turn.matches[0].sku} · Quote closed`
-                        : "No part selected"}
+                      {turn.answer.quote
+                        ? `${turn.answer.quote.part.name} · ${turn.answer.quote.part.sku} · Quote closed`
+                        : turn.answer.message}
                     </p>
                   )}
                 </div>
@@ -225,6 +254,11 @@ export function Assistant({
             })}
           </div>
         </>
+      )}
+      {status && (
+        <p className="request-status" role="status">
+          {status}
+        </p>
       )}
       {error && (
         <p role="alert" className="blocked">
@@ -252,12 +286,18 @@ export function Assistant({
           ref={input}
           maxLength={240}
           autoComplete="off"
+          readOnly={!!status}
           placeholder="Ask about a part or SKU…"
           enterKeyHint="send"
           value={draft}
           onChange={(event) => setDraft(event.target.value)}
         />
-        <button type="submit" className="send" aria-label="Send message" disabled={!draft.trim()}>
+        <button
+          type="submit"
+          className="send"
+          aria-label="Send message"
+          disabled={!draft.trim() || !!status}
+        >
           <Send size={21} strokeWidth={2.2} />
         </button>
       </form>
