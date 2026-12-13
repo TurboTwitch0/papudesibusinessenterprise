@@ -71,7 +71,9 @@ async function scanCodes(canvas: HTMLCanvasElement, parts: Part[], signal: Abort
     if (found.matches.length || found.references.length) return found;
     signal.throwIfAborted();
     await worker.setParameters({ tessedit_pageseg_mode: PSM.SINGLE_BLOCK });
-    const retry = await worker.recognize(canvas);
+    // Oversized, bold labels can split one printed zero into two characters.
+    // Read again at a smaller scale without relaxing the full-SKU check.
+    const retry = await worker.recognize(scaledPhoto(canvas, 800) ?? canvas);
     return inspectLabel(retry.data.text, parts);
   } finally {
     signal.removeEventListener("abort", terminate);
@@ -80,15 +82,20 @@ async function scanCodes(canvas: HTMLCanvasElement, parts: Part[], signal: Abort
   }
 }
 
-function thumbnail(source: HTMLCanvasElement) {
+function scaledPhoto(source: HTMLCanvasElement, maxEdge: number) {
+  const ratio = maxEdge / Math.max(source.width, source.height);
+  if (ratio >= 1) return source;
   const canvas = document.createElement("canvas");
-  const ratio = 240 / Math.max(source.width, source.height);
   canvas.width = Math.max(1, Math.round(source.width * ratio));
   canvas.height = Math.max(1, Math.round(source.height * ratio));
   const ctx = canvas.getContext("2d");
   if (!ctx) return;
   ctx.drawImage(source, 0, 0, canvas.width, canvas.height);
-  return canvas.toDataURL("image/jpeg", 0.82);
+  return canvas;
+}
+
+function thumbnail(source: HTMLCanvasElement) {
+  return scaledPhoto(source, 240)?.toDataURL("image/jpeg", 0.82);
 }
 
 export function Scanner({
