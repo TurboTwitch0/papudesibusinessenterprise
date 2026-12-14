@@ -2,15 +2,16 @@ import type { AssistantAnswer, ChatInput, ChatResponse, OrderResult } from "@/ag
 import type { Selection } from "@/mock/schema";
 import type { DemoOrder } from "@/mock/simulation";
 
-async function request(body: ChatInput): Promise<ChatResponse> {
+async function request(body: ChatInput, cancel?: AbortSignal): Promise<ChatResponse> {
   let response: Response;
   try {
+    const timeout = AbortSignal.timeout(12000);
     response = await fetch("/api/chat", {
       method: "POST",
       credentials: "same-origin",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
-      signal: AbortSignal.timeout(12000),
+      signal: cancel && AbortSignal.any ? AbortSignal.any([cancel, timeout]) : timeout,
     });
   } catch {
     throw new Error("Connection interrupted. Reconnect and try again. No live order or payment was made.");
@@ -29,8 +30,9 @@ export async function askAssistant(
   context: Selection,
   orders: DemoOrder[],
   previous_sku?: string,
+  cancel?: AbortSignal,
 ): Promise<Turn> {
-  const answer = await request({ action: "ask", context, orders, message: input, previous_sku });
+  const answer = await request({ action: "ask", context, orders, message: input, previous_sku }, cancel);
   if (answer.kind !== "answer") throw new Error("The assistant returned an unexpected response.");
   const id =
     answer.proof?.id ??

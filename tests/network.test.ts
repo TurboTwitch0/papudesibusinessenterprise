@@ -78,6 +78,45 @@ test("fleet gallery, map coordinates, hub clocks and authorized stock all agree"
   }
 });
 
+test("all 38,160 pickup and courier quotes respect stock, fit, charges and unit limits", () => {
+  let total = 0;
+  for (const fleet of data.fleets.values()) {
+    for (const unit of fleet.trucks) {
+      for (const hub of fleet.hubs) {
+        const ctx = { company_id: fleet.company_id, unit_number: unit.unit_number, hub_id: hub.hub_id };
+        for (const part of fleet.parts) {
+          for (const priority of [undefined, "roadside"] as const) {
+            const q = requiredRecord(quotePart(fleet, { ...ctx, priority }, part.sku, []));
+            const label = [
+              ctx.company_id,
+              ctx.unit_number,
+              ctx.hub_id,
+              part.sku,
+              priority ?? "pickup",
+            ].join(" ");
+            assert.equal(q.stock.available, part.stock[hub.hub_id], label);
+            assert.equal(q.bin, part.bins[hub.hub_id], label);
+            assert.equal(q.rush, priority ? hub.rush_cents : 0, label);
+            assert.equal(q.total, part.price_cents + part.core_cents + q.rush, label);
+            if (q.fits) assert.ok(q.rule, label);
+            if (q.fit !== "exact" || q.stock.available <= 0) {
+              assert.equal(q.canOrder || q.canReview, false, label);
+            } else if (q.approval) {
+              assert.equal(q.due, null, label);
+              assert.ok(!q.canOrder && q.canReview, label);
+            } else {
+              assert.ok(q.canOrder && q.due !== null && q.due >= 0 && q.due <= q.total, label);
+              assert.ok(unit.preapproval_cents > 0 && q.total - q.due <= unit.preapproval_cents, label);
+            }
+            total++;
+          }
+        }
+      }
+    }
+  }
+  assert.equal(total, 38_160);
+});
+
 test("every SKU resolves exactly across 594 allowed catalog and truck pairs", async () => {
   let total = 0;
   for (const fleet of data.fleets.values()) {

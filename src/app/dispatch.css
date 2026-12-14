@@ -557,7 +557,8 @@ button.service-line:hover {
     flex-basis: 100%;
   }
   .garage-filters .choice-rail button {
-    flex: 1;
+    flex: 1 0 auto;
+    min-width: max-content;
   }
   .rig-grid {
     gap: 13px;
@@ -603,7 +604,7 @@ button.service-line:hover {
   }
   .garage-filters .choice-rail button {
     font-size: 12px;
-    padding-inline: 10px;
+    padding-inline: clamp(4px, 4.5vw - 10px, 10px);
   }
   .garage-filters .catalog-search {
     min-width: 0;
@@ -645,6 +646,11 @@ button.service-line:hover {
   }
   .rig-meta {
     font-size: 13px;
+  }
+}
+@media (max-width: 449px) {
+  .garage-filters .choice-rail button span {
+    display: none;
   }
 }
 @media (max-width: 380px) {

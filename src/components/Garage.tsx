@@ -92,7 +92,8 @@ export function Garage({ fleet, selection, book, onUse, onLog, onEdit }: GarageP
           <input
             type="search"
             aria-label="Search fleet"
-            placeholder="Unit, model, VIN or city"
+            placeholder="Unit, VIN or city"
+            title="Search by unit, model, engine, VIN, duty or city"
             value={text}
             onChange={(e) => setText(e.target.value)}
           />
@@ -109,8 +110,24 @@ export function Garage({ fleet, selection, book, onUse, onLog, onEdit }: GarageP
         </label>
         <fieldset className="choice-rail" aria-label="Truck use">
           {["All", ...new Set(fleet.trucks.map((t) => t.duty))].map((d) => (
-            <button key={d} type="button" aria-pressed={duty === d} onClick={() => setDuty(d)}>
-              {d === "All" ? "All trucks" : d}
+            <button
+              key={d}
+              type="button"
+              aria-label={d === "All" ? "All trucks" : d}
+              aria-pressed={duty === d}
+              onClick={() => setDuty(d)}
+            >
+              {d === "All" ? (
+                <>
+                  All<span> trucks</span>
+                </>
+              ) : d === "Local delivery" ? (
+                <>
+                  Local<span> delivery</span>
+                </>
+              ) : (
+                d
+              )}
             </button>
           ))}
         </fieldset>

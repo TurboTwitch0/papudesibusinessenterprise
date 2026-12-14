@@ -12,7 +12,7 @@ import {
   Sun,
   Truck,
 } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { DemoFleet, FleetOption, Selection, Part, Truck as Rig } from "@/mock/schema";
 import { requiredRecord, truckDetails } from "@/mock/selection";
 import { type DemoOrder, type OrderDetails, quotePart } from "@/mock/simulation";
@@ -122,7 +122,16 @@ export function Demo({ directory, fleet, selection: initialSelection }: DemoProp
   const [turns, setTurns] = useState<Turn[]>([]);
   const [error, setError] = useState("");
   const [status, setStatus] = useState("");
-  const busy = useRef(false);
+  const busy = useRef<{ preview?: AbortController } | null>(null);
+  // A dismissed lookup must not block a different unit or clear its next request.
+  // Order mutations always finish, even if the user navigates away.
+  const cancelPreview = useCallback(() => {
+    const preview = busy.current?.preview;
+    if (!preview) return;
+    preview.abort();
+    busy.current = null;
+    setStatus("");
+  }, []);
   const generation = useRef(0);
   const object = overlay && typeof overlay === "object" ? overlay : null;
   const quick = object?.kind === "quick" ? object : null;
@@ -147,6 +156,7 @@ export function Demo({ directory, fleet, selection: initialSelection }: DemoProp
   useEffect(() => {
     const open = () => {
       if (window.location.hash.startsWith("#checkout-")) return;
+      cancelPreview();
       setOverlay(null);
       setLog(null);
       setSku("");
@@ -156,7 +166,7 @@ export function Demo({ directory, fleet, selection: initialSelection }: DemoProp
     };
     window.addEventListener("hashchange", open);
     return () => window.removeEventListener("hashchange", open);
-  }, []);
+  }, [cancelPreview]);
   function navigate(page: View) {
     const hash = page === "chat" ? "" : `#${page}`;
     if (window.location.hash !== hash && !window.location.hash.startsWith("#checkout-"))
@@ -189,6 +199,7 @@ export function Demo({ directory, fleet, selection: initialSelection }: DemoProp
   }
 
   const close = () => {
+    cancelPreview();
     if (window.location.hash.startsWith("#checkout-")) {
       window.history.replaceState(null, "", window.location.pathname + window.location.search);
     }
@@ -203,18 +214,22 @@ export function Demo({ directory, fleet, selection: initialSelection }: DemoProp
     } else if (object?.kind === "document" && !doc && !status) setOverlay(null);
   }, [object?.kind, payment, doc, status, current]);
 
-  async function run(label: string, operation: () => Promise<void>) {
+  async function run(label: string, operation: () => Promise<void>, preview?: AbortController) {
     if (busy.current || !restored) return;
-    busy.current = true;
+    const task = { preview };
+    busy.current = task;
     setError("");
     setStatus(label);
     try {
       await operation();
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Could not reach the assistant. Please try again.");
+      if (busy.current === task)
+        setError(e instanceof Error ? e.message : "Could not reach the assistant. Please try again.");
     } finally {
-      busy.current = false;
-      setStatus("");
+      if (busy.current === task) {
+        busy.current = null;
+        setStatus("");
+      }
     }
   }
 
@@ -276,12 +291,17 @@ export function Demo({ directory, fleet, selection: initialSelection }: DemoProp
     setOverlay(sheet);
     setError("");
     if (turn) return;
-    void run("Checking fit, price and stock…", async () => {
-      const fresh = await askAssistant(part.sku, next, orders);
-      if (fresh.answer.quote?.part.sku !== part.sku)
-        throw new Error("Unable to verify this part. Check the truck and SKU.");
-      setOverlay((active) => (active === sheet ? { ...sheet, turn: fresh } : active));
-    });
+    const preview = new AbortController();
+    void run(
+      "Checking fit, price and stock…",
+      async () => {
+        const fresh = await askAssistant(part.sku, next, orders, undefined, preview.signal);
+        if (fresh.answer.quote?.part.sku !== part.sku)
+          throw new Error("Unable to verify this part. Check the truck and SKU.");
+        setOverlay((active) => (active === sheet ? { ...sheet, turn: fresh } : active));
+      },
+      preview,
+    );
   }
   function savedLine(line: OrderLine) {
     const part = requiredRecord(fleet.parts.find((p) => p.sku === line.sku));

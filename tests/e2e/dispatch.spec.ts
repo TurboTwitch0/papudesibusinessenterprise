@@ -358,6 +358,13 @@ test("gallery, route, selected stock, log and home fit narrow and intermediate s
       await page.setViewportSize({ width, height });
       const measured = await page.evaluate(() => document.documentElement.scrollWidth);
       expect(measured, `width ${width} visual overflow`).toBeLessThanOrEqual(width);
+      const rail = page.locator(".garage-filters .choice-rail");
+      if (await rail.count()) {
+        const fits = await rail.evaluate((row) =>
+          [row, ...row.querySelectorAll("button")].every((el) => el.scrollWidth <= el.clientWidth + 1),
+        );
+        expect(fits, `all truck filters fit at ${width}px`).toBe(true);
+      }
     }
   };
   await nav(page, "Garage");
@@ -443,4 +450,55 @@ test("courier handoff omits the pickup code, and a trip sheet includes authorize
   expect(csv).toContain('"P582506","A-12-04","17"');
   expect(csv).toContain('"1004"');
   expect(csv).not.toContain("Phoenix");
+});
+
+test("closing a slow part lookup immediately unlocks the garage and ignores stale results", async ({
+  page,
+}) => {
+  await ready(page, "/#garage");
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route(
+    "**/api/chat",
+    async (route) => {
+      await held;
+      await route.continue();
+    },
+    { times: 1 },
+  );
+
+  await btn(page, "Pre-trip check · #4821").click();
+  await btn(page, "Flag · Lights & reflectors").click();
+  for (const item of [
+    "Wheels & tires",
+    "Brakes & air system",
+    "Glass, mirrors & wipers",
+    "Fluids & leaks",
+    "Coupling, body & load",
+  ])
+    await btn(page, `OK · ${item}`).click();
+  await page.getByLabel(/Driver notes/).fill("Example driver side lamp");
+  await btn(page, "Save pre-trip check").click();
+  const waiting = page.waitForRequest("**/api/chat");
+  await btn(page, /Find parts for Lights/).click();
+  await waiting;
+  try {
+    await expect(page.getByRole("dialog")).toContainText("Checking fit, price and stock");
+    await btn(page, "Close").click();
+    await btn(page, "Switch fleet").click();
+    await expect(page.getByLabel("Fleet company")).toBeVisible({ timeout: 2000 });
+    await btn(page, "Close").click();
+    await btn(page, "Use truck · #7382").click();
+    await btn(page, /Quick Order · Cummins X15/).click();
+    await expect(btn(page, /Place order/)).toBeEnabled();
+  } finally {
+    release();
+  }
+  const drawer = page.getByRole("dialog");
+  await expect(drawer).toContainText("LF14000NN");
+  await expect(drawer).toContainText("Chicago Distribution Hub");
+  await expect(drawer.getByRole("alert")).toHaveCount(0);
+  await expect(page.locator(".order-count")).toHaveText("0");
 });
