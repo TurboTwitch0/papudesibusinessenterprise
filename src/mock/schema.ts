@@ -15,6 +15,10 @@ const category = z.enum([
   "battery",
   "fuel_filter",
   "alternator",
+  "wipers",
+  "dryer",
+  "def",
+  "tire",
 ]);
 
 const truck = z.strictObject({
@@ -29,6 +33,12 @@ const truck = z.strictObject({
   home_hub: hubId,
   roadside_location: label,
   preapproval_cents: z.int().min(0).max(100_000_000),
+  photo: z.int().min(0).max(11),
+  body: label,
+  duty: label,
+  odometer: z.int().min(0).max(9_999_999),
+  service_at: z.int().positive().max(9_999_999),
+  mpg: z.number().positive().max(50),
 });
 
 const fitment = z
@@ -56,6 +66,10 @@ export const catalogSchema = z.strictObject({
         express_minutes: z.int().min(5).max(180),
         rush_cents: price,
         timezone: label,
+        latitude: z.number().min(24).max(50),
+        longitude: z.number().min(-125).max(-66),
+        corridor: label,
+        service: z.enum(["Full service", "Parts counter", "Parts & tires"]),
       }),
     )
     .min(1),
@@ -72,7 +86,7 @@ export const catalogSchema = z.strictObject({
         reference: z
           .strictObject({ code: sku, previous: z.array(sku).optional(), description: label, note: label })
           .optional(),
-        warranty_months: z.int().min(1).max(120),
+        warranty_months: z.int().min(0).max(120),
         in_box: label,
         fit_note: label,
         source: z.url({ protocol: /^https$/ }).optional(),

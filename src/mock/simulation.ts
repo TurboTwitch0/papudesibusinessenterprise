@@ -37,6 +37,7 @@ export type DemoOrder = Selection & {
   pickup_code?: string;
   created_at: number;
   updated_at: number;
+  received_at?: number;
   seal?: string;
 };
 

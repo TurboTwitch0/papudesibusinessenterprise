@@ -12,6 +12,7 @@ import {
 } from "../mock/catalog";
 import type { FleetTopic, ProviderName } from "./contracts";
 import { type ProviderConfig, suggestPart } from "./provider";
+import { hubPosition, locationText } from "./locations";
 import { relatedParts } from "./suggestions";
 
 const SERVICE =
@@ -95,11 +96,13 @@ export async function identify(
         (t.vin_tail !== active?.vin_tail && hasPhrase(q, t.vin_tail)),
     ),
   );
-  const year = q.match(/\b((?:19|20)\d{2})\s+(?:freightliner|cascadia|volvo|vnl|kenworth|t680)\b/)?.[1];
+  const year = q.match(
+    /\b((?:19|20)\d{2})\s+(?:freightliner|cascadia|volvo|vnl|kenworth|t680|peterbilt|mack|international|western star|t880)\b/,
+  )?.[1];
   if ((unit && unit !== context.unit_number) || wrongTruck || (year && Number(year) !== active?.year))
     return clarify("That’s a different truck. Select the truck name to switch units, then ask again.");
-  const atHub = (h: DemoFleet["hubs"][number]) =>
-    hasPhrase(q, h.name.split(",")[0]) || hasPhrase(q, h.hub_id);
+  const placeNames = locationText(message);
+  const atHub = (h: DemoFleet["hubs"][number]) => hubPosition(placeNames, h) >= 0;
   if (
     data.directory.some((f) =>
       f.hubs.some((h) => atHub(h) && !fleet.hubs.some((a) => a.hub_id === h.hub_id)),
@@ -133,6 +136,32 @@ export async function identify(
     )
   )
     return { kind: "fleet", topic: "limits" };
+  if (/\b(pre ?trip|walk ?around|driver check|checklist|truck inspection)\b/.test(q))
+    return { kind: "fleet", topic: "check" };
+  if (
+    /\b(garage|show (?:my |the )?(?:fleet|trucks|vehicles)|switch (?:trucks?|units?)|all (?:trucks|units))\b/.test(
+      q,
+    )
+  )
+    return { kind: "fleet", topic: "garage" };
+  if (
+    /\b(odometer|update (?:my )?mileage|service log|log (?:my )?(?:service|mileage)|maintenance log|service history|service target)\b/.test(
+      q,
+    )
+  )
+    return { kind: "fleet", topic: "service" };
+  if (
+    /\b(trip|route|fuel (?:costs?|estimate|budget)|plan (?:my |a )?drive|distance (?:from|to)|how (?:far|many miles (?:from|to|between)))\b/.test(
+      q,
+    )
+  )
+    return { kind: "fleet", topic: "trip" };
+  if (
+    /\b(hub map|open map|show (?:me )?(?:a |the )?map|map of hubs|all hubs|nearby hubs?|closest hub|nearest hub|find hubs?)\b/.test(
+      q,
+    )
+  )
+    return { kind: "fleet", topic: "map" };
   const vehicleTokens = new Set(
     [engineCode(active.engine), active.vin_tail, active.vin, active.model].map((t) => t.toUpperCase()),
   );

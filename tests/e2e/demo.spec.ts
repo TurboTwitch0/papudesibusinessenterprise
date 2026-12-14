@@ -237,6 +237,8 @@ test("reset requires confirmation and restores the selected fleet's stock", asyn
   await button(page, /Open settings for Jordan Davis/).click();
   await button(page, "Reset Demo Data").click();
   await button(page, "Reset this fleet").click();
+  await expect(sheet(page)).toHaveCount(0);
+  await expect(page.locator(".exchange")).toHaveCount(0);
   await ask(page, "SB-8200");
   await expect(quote(page)).toContainText("4 in stock");
   await button(page, /^My orders\b/).click();
@@ -328,7 +330,7 @@ test("night mode persists and the catalog filters by fit, stock, alias and compa
   await dialog.getByRole("checkbox").check();
   await expect(dialog.getByText(/No matching parts/)).toBeVisible();
   await button(page, "Clear filters").click();
-  await expect(dialog.getByRole("status")).toContainText("21 parts");
+  await expect(dialog.getByRole("status")).toContainText("40 parts");
   await checkAccessibility(page);
   await dialog.getByRole("button", { name: /Bendix ADB22X/ }).click();
   await expect(quote(page)).toContainText("$35.00");

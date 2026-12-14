@@ -1,6 +1,6 @@
 # Summit Freight maintenance policy
 
-summit / SF-MAINT-01 / 1.0
+summit / SF-MAINT-01 / 1.1
 
 ## 1.1 | oil_filter
 
@@ -29,3 +29,19 @@ The fleet covers 100% of a replacement starter battery.
 ## 3.2 | fuel_filter
 
 Summit covers 100% of a replacement fuel filter for routine service.
+
+## 4.1 | wipers
+
+Summit covers 100% of a replacement wiper blade for routine wear.
+
+## 4.2 | dryer
+
+Summit covers 80% of an approved air dryer cartridge replacement.
+
+## 4.3 | def
+
+Summit covers 100% of a sealed diesel exhaust fluid container.
+
+## 4.4 | tire
+
+Steer tire replacements require fleet manager approval before ordering. The driver share is determined at review.

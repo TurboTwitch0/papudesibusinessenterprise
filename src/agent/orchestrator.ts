@@ -205,6 +205,7 @@ async function answer(
     proof: quote.canOrder ? proof : undefined,
     reviewProof: quote.canReview ? proof : undefined,
     showLocations: intent.locations,
+    requestedHub: intent.otherHub,
     requiresHubChange: !!intent.otherHub,
     showPolicy: intent.policy,
     tools: quote.fits ? catalogSteps : ["check_part_catalog"],
@@ -300,9 +301,32 @@ export async function orchestrate(
   const orders = await validateLedger(fleet, input.orders, session);
   if (input.action === "ask") return answer(input, fleet, orders, session, provider, now);
   if (input.action === "confirm") return submit_order(input, fleet, orders, session, now);
-  const id = input.action === "cancel" ? input.order_id : input.event.order_id;
+  const id = input.action === "mock_payment" ? input.event.order_id : input.order_id;
   const draft = orders.find((o) => o.id === id);
   if (!draft) throw new DemoError("No matching draft in this fleet.", 404);
+  if (input.action === "receive") {
+    if (
+      draft.status !== "confirmed" ||
+      draft.unit_number !== input.context.unit_number ||
+      draft.hub_id !== input.context.hub_id ||
+      draft.priority !== input.context.priority
+    )
+      throw new DemoError("Choose a confirmed order for this truck and hub.");
+    if (draft.pickup_code !== input.pickup_code)
+      throw new DemoError(
+        draft.priority
+          ? "Courier orders do not need a pickup code."
+          : "Check the six-digit pickup code on this order.",
+      );
+    if (draft.received_at) return describeOrder(orders, id, ["existing_receipt"]);
+    // Acknowledging a handoff changes neither the approval nor the stock reservation.
+    const received = await session.seal({ ...draft, received_at: Math.max(draft.updated_at, now) });
+    return describeOrder(
+      orders.map((o) => (o.id === id ? received : o)),
+      id,
+      [draft.priority ? "record_delivery" : "record_pickup"],
+    );
+  }
   if (input.action === "mock_payment") {
     const e = input.event;
     if (

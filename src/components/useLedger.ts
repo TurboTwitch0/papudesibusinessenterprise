@@ -78,7 +78,8 @@ export function useLedger(fleet: DemoFleet) {
         throw new Error("Another tab updated this order. Check My orders and refresh the quote.");
       }
       save(result.orders);
-      if (result.order.status !== "cancelled") removeLine(result.order, result.order.sku);
+      if (result.order.status !== "cancelled" && !result.order.received_at)
+        removeLine(result.order, result.order.sku);
       return result;
     });
   }

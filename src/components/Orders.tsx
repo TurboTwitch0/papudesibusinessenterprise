@@ -1,11 +1,15 @@
 import {
   Archive,
+  RotateCw,
+  PackageCheck,
+  ChevronDown,
   ArrowUpRight,
   Check,
   CircleCheck,
   CircleSlash,
   Clock3,
   FileText,
+  Download,
   MapPin,
   Navigation,
   PackageOpen,
@@ -14,6 +18,8 @@ import {
   ShieldCheck,
   Truck,
 } from "lucide-react";
+import { ordersCsv, spend } from "@/mock/reports";
+import { downloadCsv } from "./download";
 import { useState } from "react";
 import type { DemoFleet, Hub } from "@/mock/schema";
 import { requiredRecord, truckDetails } from "@/mock/selection";
@@ -22,6 +28,7 @@ import { city, lineKey, type OrderLine, pickupLabel } from "@/mock/worklist";
 import { Breakdown, ProductLine } from "./Commercial";
 
 export function statusOf(order: DemoOrder, fleet: DemoFleet) {
+  if (order.received_at) return order.priority ? "Completed · Delivered" : "Completed · Picked up";
   if (order.status === "review") return `Pending Fleet Manager · ${fleet.manager}`;
   if (order.status === "pending") return "Payment pending";
   if (order.status === "cancelled") return isReview(order) ? "Request withdrawn" : "Draft cancelled";
@@ -68,8 +75,18 @@ function Timeline({ order, hub }: { order: DemoOrder; hub: Hub }) {
       at: approved || cancelled ? order.updated_at : null,
     },
     {
-      text: cancelled ? "Closed" : review ? "Decision" : order.priority ? "Courier" : "Pickup",
-      at: approved || cancelled ? order.updated_at : null,
+      text: order.received_at
+        ? order.priority
+          ? "Delivered"
+          : "Picked up"
+        : cancelled
+          ? "Closed"
+          : review
+            ? "Decision"
+            : order.priority
+              ? "Courier"
+              : "Pickup",
+      at: order.received_at ?? (approved || cancelled ? order.updated_at : null),
     },
   ];
   return (
@@ -99,6 +116,19 @@ function Fulfillment({
   archived?: boolean;
 }) {
   const ready = order.status === "confirmed" && !archived;
+  if (order.received_at)
+    return (
+      <div className="order-route">
+        <PackageCheck size={18} />
+        <div>
+          <b>
+            {order.priority ? "Delivered" : "Collected"} · {stamp(order.received_at, hub)}
+          </b>
+          <small>{order.priority ? order.destination : `${city(hub)} Hub · ${hub.address}`}</small>
+          {full && <small>Receipt recorded in this simulation.</small>}
+        </div>
+      </div>
+    );
   if (order.status === "cancelled")
     return (
       <small>
@@ -140,10 +170,19 @@ type ReceiptProps = {
   order: DemoOrder;
   onCheckout: (order: DemoOrder) => void;
   onDocument: (order: DemoOrder, archived?: boolean) => void;
+  onReorder?: (order: DemoOrder) => void;
   archived?: boolean;
   busy?: boolean;
 };
-export function Receipt({ fleet, order, onCheckout, onDocument, archived = false, busy }: ReceiptProps) {
+export function Receipt({
+  fleet,
+  order,
+  onCheckout,
+  onDocument,
+  onReorder,
+  archived = false,
+  busy,
+}: ReceiptProps) {
   const part = requiredRecord(fleet.parts.find((p) => p.sku === order.sku));
   const { hub } = truckDetails(fleet, order);
   const pending = order.status === "pending";
@@ -196,6 +235,12 @@ export function Receipt({ fleet, order, onCheckout, onDocument, archived = false
               : "View summary"}
           <ArrowUpRight size={14} />
         </button>
+        {order.status === "confirmed" && !archived && onReorder && (
+          <button type="button" className="secondary" disabled={busy} onClick={() => onReorder(order)}>
+            <RotateCw size={15} />
+            Order again
+          </button>
+        )}
         {pending && !archived && (
           <button type="button" className="primary" disabled={busy} onClick={() => onCheckout(order)}>
             Resume payment
@@ -206,17 +251,87 @@ export function Receipt({ fleet, order, onCheckout, onDocument, archived = false
   );
 }
 
+function Acknowledge({
+  order,
+  busy,
+  onReceive,
+}: {
+  order: DemoOrder;
+  busy?: boolean;
+  onReceive: (o: DemoOrder, code?: string) => void;
+}) {
+  const [code, setCode] = useState("");
+  const [mismatch, setMismatch] = useState(false);
+  const courier = order.priority === "roadside";
+  return (
+    <details className="receive-panel no-print">
+      <summary>
+        <PackageCheck size={17} />
+        {courier ? "Mark as delivered" : "Record pickup"}
+        <ChevronDown size={16} />
+      </summary>
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (!courier && code !== order.pickup_code) {
+            setMismatch(true);
+            return;
+          }
+          onReceive(order, courier ? undefined : code);
+        }}
+      >
+        <small>
+          Confirm the handoff for unit #{order.unit_number} to move this order to Completed. This only
+          updates your simulated history.
+        </small>
+        {!courier && (
+          <label>
+            Six-digit pickup code
+            <input
+              type="text"
+              required
+              inputMode="numeric"
+              autoComplete="off"
+              pattern="[0-9]{6}"
+              maxLength={6}
+              placeholder="Enter code shown above"
+              value={code}
+              aria-invalid={mismatch}
+              aria-describedby={mismatch ? "code-mismatch" : undefined}
+              onChange={(e) => {
+                setMismatch(false);
+                setCode(e.target.value.replace(/[^0-9]/g, "").slice(0, 6));
+              }}
+            />
+          </label>
+        )}
+        {mismatch && (
+          <p className="blocked" id="code-mismatch" role="alert">
+            Check the six-digit pickup code on this order.
+          </p>
+        )}
+        <button type="submit" className="primary" disabled={busy || (!courier && code.length !== 6)}>
+          <Check size={16} />
+          {courier ? "Confirm delivery" : "Confirm pickup"}
+        </button>
+      </form>
+    </details>
+  );
+}
 export function OrderDocument({
   fleet,
   order,
   archived = false,
   busy,
   onWithdraw,
+  onReceive,
+  onReorder,
   onOrders,
   onCheckout,
   error,
 }: Omit<ReceiptProps, "onDocument"> & {
   onWithdraw: (order: DemoOrder) => void;
+  onReceive: (o: DemoOrder, code?: string) => void;
   onOrders: () => void;
   error: string;
 }) {
@@ -267,6 +382,16 @@ export function OrderDocument({
       <ProductLine part={q.part} />
       <Timeline order={order} hub={q.hub} />
       <Fulfillment order={order} hub={q.hub} full archived={archived} />
+      {settled && !archived && !order.received_at && (
+        <>
+          <Acknowledge order={order} onReceive={onReceive} busy={busy} />
+          {error && (
+            <p className="blocked no-print" role="alert">
+              {error}
+            </p>
+          )}
+        </>
+      )}
       <div className="doc-policy">
         <b>
           <ShieldCheck size={16} />
@@ -297,7 +422,7 @@ export function OrderDocument({
         only.
       </small>
       <div className="document-actions no-print">
-        {error && (
+        {error && !settled && (
           <p className="blocked" role="alert">
             {error}
           </p>
@@ -319,6 +444,12 @@ export function OrderDocument({
         <button type="button" className="secondary" disabled={busy} onClick={onOrders}>
           My orders
         </button>
+        {!archived && !!order.received_at && onReorder && (
+          <button type="button" className="secondary" disabled={busy} onClick={() => onReorder(order)}>
+            <RotateCw size={16} />
+            Order again
+          </button>
+        )}
         {!archived && order.status === "review" && (
           <button
             className="text-button"
@@ -345,6 +476,7 @@ export function OrderHistory({
   onCheckout,
   onDocument,
   onFind,
+  onReorder,
 }: {
   fleet: DemoFleet;
   orders: DemoOrder[];
@@ -356,6 +488,7 @@ export function OrderHistory({
   onCheckout: ReceiptProps["onCheckout"];
   onDocument: ReceiptProps["onDocument"];
   onFind: () => void;
+  onReorder: (order: DemoOrder) => void;
 }) {
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState("all");
@@ -363,15 +496,31 @@ export function OrderHistory({
   const shown = all.filter((o) => {
     const part = fleet.parts.find((p) => p.sku === o.sku);
     const visible =
-      filter === "all" || (archived.includes(o) ? filter === "archived" : o.status === filter);
+      filter === "all" ||
+      (archived.includes(o)
+        ? filter === "archived"
+        : o.received_at
+          ? filter === "completed"
+          : o.status === filter);
     return (
       visible &&
-      [o.id, o.unit_number, o.po, o.sku, part?.name, part?.brand, o.pickup_code]
+      [
+        o.id,
+        o.unit_number,
+        o.po,
+        o.sku,
+        part?.name,
+        part?.brand,
+        o.pickup_code,
+        o.hub_id,
+        fleet.hubs.find((h) => h.hub_id === o.hub_id)?.name,
+      ]
         .join(" ")
         .toLowerCase()
         .includes(search.trim().replace(/^#/, "").toLowerCase())
     );
   });
+  const totals = spend(shown);
   return (
     <section className="panel history" aria-label="My orders">
       <div className="section-head">
@@ -455,7 +604,7 @@ export function OrderHistory({
                   <input
                     type="search"
                     aria-label="Search order history"
-                    placeholder="PO, order, unit or SKU"
+                    placeholder="PO, unit, SKU or hub"
                     maxLength={80}
                     value={search}
                     onChange={(e) => setSearch(e.target.value)}
@@ -468,6 +617,7 @@ export function OrderHistory({
                 >
                   <option value="all">All statuses</option>
                   <option value="confirmed">Approved</option>
+                  <option value="completed">Completed</option>
                   <option value="review">Pending approval</option>
                   <option value="pending">Payment pending</option>
                   <option value="cancelled">Cancelled / withdrawn</option>
@@ -475,6 +625,35 @@ export function OrderHistory({
                 </select>
               </div>
             </div>
+            {!!shown.length && (
+              <div className="spend-summary">
+                <div>
+                  <small>Approved total</small>
+                  <b>{money(totals.gross)}</b>
+                </div>
+                <div>
+                  <small>Fleet share</small>
+                  <b>{money(totals.company)}</b>
+                </div>
+                <div>
+                  <small>Driver paid</small>
+                  <b>{money(totals.driver)}</b>
+                </div>
+                <small role="status">
+                  {totals.confirmed} approved · {shown.length} shown
+                </small>
+                <button
+                  type="button"
+                  className="text-button"
+                  onClick={() =>
+                    downloadCsv(`${fleet.company_id}-orders`, ordersCsv(fleet, shown, archived))
+                  }
+                >
+                  <Download size={15} />
+                  Export orders
+                </button>
+              </div>
+            )}
             <div className="order-list">
               {shown.map((order) => (
                 <Receipt
@@ -484,6 +663,7 @@ export function OrderHistory({
                   archived={archived.includes(order)}
                   busy={!!status}
                   onDocument={onDocument}
+                  onReorder={onReorder}
                   onCheckout={onCheckout}
                 />
               ))}

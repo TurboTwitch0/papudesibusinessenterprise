@@ -18,7 +18,7 @@ import {
 import { useEffect, useRef, useState } from "react";
 import type { AssistantAnswer } from "@/agent/contracts";
 import type { DemoFleet, Part, Selection } from "@/mock/schema";
-import { popularParts } from "@/mock/catalog";
+import { candidates, popularParts } from "@/mock/catalog";
 import { requiredRecord, truckDetails } from "@/mock/selection";
 import { type DemoOrder, type DemoQuote, money, quotePart } from "@/mock/simulation";
 import {
@@ -247,23 +247,50 @@ export function Starters({
 }) {
   const { truck, hub } = truckDetails(fleet, selection);
   const location = city(hub);
+  const pads = candidates(fleet.parts, truck, "brakes");
+  const air = candidates(fleet.parts, truck, "air_filter");
+  const lighting = candidates(fleet.parts, truck, "lighting");
   const prompts = [
-    {
-      icon: Wrench,
-      title: `Brake pads for #${truck.unit_number}?`,
-      text: `Which brake pads fit Unit #${truck.unit_number}?`,
-    },
+    pads.length
+      ? {
+          icon: Wrench,
+          title: `Brake pads for #${truck.unit_number}?`,
+          text: `Which brake pads fit Unit #${truck.unit_number}?`,
+        }
+      : {
+          icon: Wrench,
+          title: `Oil filter for #${truck.unit_number}?`,
+          text: `Which oil filter fits unit #${truck.unit_number}?`,
+        },
     {
       icon: MapPin,
       title: `${location} pickup availability`,
       text: `Check ${location} hub pickup availability`,
     },
-    { icon: ArrowLeftRight, title: "Compare air filters", text: "Compare OEM vs. aftermarket air filters" },
-    {
-      icon: ShieldCheck,
-      title: "Is a headlight covered?",
-      text: "Is a headlight replacement covered by fleet policy?",
-    },
+    new Set(air.map((p) => p.sourcing)).size > 1
+      ? {
+          icon: ArrowLeftRight,
+          title: "Compare air filters",
+          text: "Compare OEM vs. aftermarket air filters",
+        }
+      : air.length
+        ? {
+            icon: Wrench,
+            title: "Check air filter fit",
+            text: `Will ${air[0].sku} fit unit #${truck.unit_number}?`,
+          }
+        : { icon: MapPin, title: "Plan a trip", text: "Open my trip planner" },
+    lighting.length
+      ? {
+          icon: ShieldCheck,
+          title: "Is a headlight covered?",
+          text: "Is a headlight replacement covered by fleet policy?",
+        }
+      : {
+          icon: ShieldCheck,
+          title: "Is a battery covered?",
+          text: "Is a battery replacement covered by fleet policy?",
+        },
   ];
   return (
     <fieldset className="starters" aria-label="Starter questions">

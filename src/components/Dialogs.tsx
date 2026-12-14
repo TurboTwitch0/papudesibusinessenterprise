@@ -159,11 +159,13 @@ export function TruckForm({
           value={next.hub_id}
           onChange={(e) => setNext({ ...next, hub_id: e.target.value })}
         >
-          {company.hubs.map((h) => (
-            <option key={h.hub_id} value={h.hub_id}>
-              {h.name}
-            </option>
-          ))}
+          {[...company.hubs]
+            .sort((a, b) => a.name.localeCompare(b.name, "en-US"))
+            .map((h) => (
+              <option key={h.hub_id} value={h.hub_id}>
+                {h.name}
+              </option>
+            ))}
         </select>
       </label>
       <div className="hub-summary" aria-live="polite">
@@ -321,7 +323,7 @@ export function DemoSettings({
       <div className="stack">
         <p>
           {confirm === "reset"
-            ? `Clear all saved items, requests, orders and archives for ${fleet.name} on this device? This restores the original stock counts.`
+            ? `Clear saved parts, requests, orders, archives, service logs, trip plans and favorites for ${fleet.name} on this device? This restores the original stock counts.`
             : "Move current orders to read-only history? This starts a fresh session and releases local stock holds. The archive keeps the most recent 500 records."}
         </p>
         <button type="button" className="primary" onClick={confirm === "reset" ? onReset : onArchive}>
@@ -359,6 +361,18 @@ export function DemoSettings({
       <button type="button" className="secondary" onClick={() => setConfirm("reset")}>
         <RotateCcw size={17} /> Reset Demo Data
       </button>
+      <small className="profile-links">
+        <a href="/map-notices.txt" rel="noopener noreferrer" target="_blank">
+          Map credits
+        </a>
+        <a
+          href="https://github.com/TurboTwitch0/papudesibusinessenterprise"
+          rel="noopener noreferrer"
+          target="_blank"
+        >
+          GitHub repository
+        </a>
+      </small>
     </div>
   );
 }

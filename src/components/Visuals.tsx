@@ -9,7 +9,7 @@ import {
   Cog,
 } from "lucide-react";
 import Image from "next/image";
-import type { DemoFleet, Part, Selection } from "@/mock/schema";
+import type { DemoFleet, Part, Selection, Truck } from "@/mock/schema";
 import { truckDetails } from "@/mock/selection";
 import { dollars } from "@/mock/worklist";
 
@@ -87,6 +87,10 @@ const photoCells = {
   battery: 5,
   fuel_filter: 6,
   alternator: 7,
+  wipers: 8,
+  dryer: 9,
+  def: 10,
+  tire: 11,
 };
 
 export function PartPhoto({ part }: { part: Part }) {
@@ -95,11 +99,25 @@ export function PartPhoto({ part }: { part: Part }) {
     <span className="part-photo" data-part={part.category} aria-hidden="true">
       <Image
         src={
-          cell >= 4
-            ? "/service-parts.png"
-            : ["LF14000NN", "23658092", "RS4642", "20411815"].includes(part.sku)
-              ? "/common-parts.png"
-              : "/fleet-parts.png"
+          cell >= 8
+            ? "/garage/parts.webp"
+            : cell >= 4
+              ? "/service-parts.png"
+              : [
+                    "LF14000NN",
+                    "23658092",
+                    "RS4642",
+                    "20411815",
+                    "P559000",
+                    "LF3970",
+                    "P550428",
+                    "B76",
+                    "RS4634XP",
+                    "21715813",
+                    "P181186",
+                  ].includes(part.sku)
+                ? "/common-parts.png"
+                : "/fleet-parts.png"
         }
         alt=""
         width={360}
@@ -138,6 +156,23 @@ export function Roadside({
   );
 }
 
+export function TruckImage({ truck, eager = false }: { truck: Truck; eager?: boolean }) {
+  const index = truck.photo;
+  return (
+    <span className="truck-sprite" aria-hidden="true">
+      <Image
+        src={`/garage/rigs${Math.floor(index / 4) + 1}.webp`}
+        alt=""
+        width={1536}
+        height={1024}
+        unoptimized
+        loading={eager ? "eager" : "lazy"}
+        style={{ top: index % 4 > 1 ? "-100%" : 0, left: index % 2 ? "-100%" : 0 }}
+      />
+    </span>
+  );
+}
+
 export function TruckBanner({
   fleet,
   selection,
@@ -157,7 +192,11 @@ export function TruckBanner({
   return (
     <section className="truck-banner" aria-label="Current truck and fleet">
       <div className="truck-photo">
-        {truck.make !== "Freightliner" ? (
+        {truck.photo < 8 ? (
+          <div className="new-hero-rig">
+            <TruckImage truck={truck} eager />
+          </div>
+        ) : truck.make !== "Freightliner" ? (
           <div className="fleet-vehicle" data-make={truck.make}>
             <Image
               src="/fleet-highway.png"

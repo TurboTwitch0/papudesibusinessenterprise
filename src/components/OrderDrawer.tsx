@@ -1,3 +1,4 @@
+import { alternateHubs } from "@/mock/worklist";
 import {
   ArrowRight,
   Check,
@@ -16,14 +17,7 @@ import {
 import { useState } from "react";
 import { destination as destinationField, po as poField } from "@/mock/records";
 import type { DemoFleet, Part } from "@/mock/schema";
-import {
-  type Decision,
-  type DemoOrder,
-  type DemoQuote,
-  inventory,
-  money,
-  type OrderDetails,
-} from "@/mock/simulation";
+import { type Decision, type DemoOrder, type DemoQuote, money, type OrderDetails } from "@/mock/simulation";
 import { city, coverageLabel, dollars } from "@/mock/worklist";
 import type { Turn } from "./api";
 import { Alternatives, Breakdown, PartDetails, ProductLine, useExpiry } from "./Commercial";
@@ -42,6 +36,7 @@ export function OrderDrawer({
   onRoadside,
   onAsk,
   onSwitchHub,
+  onMap,
   onSubmit,
   onOrders,
   onEdit,
@@ -58,6 +53,7 @@ export function OrderDrawer({
   onRoadside: () => void;
   onAsk: () => void;
   onSwitchHub: (hub: string) => void;
+  onMap: () => void;
   onSubmit: (turn: Turn, details: OrderDetails) => void;
   onOrders: () => void;
   onEdit: () => void;
@@ -135,22 +131,20 @@ export function OrderDrawer({
       {q.fits && !q.stock.available && (
         <div className="hub-fallback">
           <p>No stock at {city(hub)}. Select an available hub to get a new quote.</p>
-          {fleet.hubs
-            .filter((h) => h.hub_id !== q.hub_id)
-            .map((h) => {
-              const stock = inventory(part, { ...q, hub_id: h.hub_id }, orders);
-              return stock.available > 0 ? (
-                <button
-                  type="button"
-                  key={h.hub_id}
-                  disabled={busy}
-                  className="secondary"
-                  onClick={() => onSwitchHub(h.hub_id)}
-                >
-                  Use {city(h)} · {stock.available} in stock
-                </button>
-              ) : null;
-            })}
+          {alternateHubs(fleet, q, orders).map((h) => (
+            <button
+              type="button"
+              key={h.hub_id}
+              disabled={busy}
+              className="secondary"
+              onClick={() => onSwitchHub(h.hub_id)}
+            >
+              Use {city(h)} · {h.available} in stock
+            </button>
+          ))}
+          <button type="button" className="text-button" disabled={busy} onClick={onMap}>
+            Compare all hubs
+          </button>
         </div>
       )}
       {(!canAct || expanded) && (

@@ -62,7 +62,7 @@ export function codeTokens(input: string) {
       .replace(/[‐‑–—]/g, "-")
       .match(/[A-Z0-9]+(?:-[A-Z0-9]+)*/g) ?? [];
   return tokens.filter((t) =>
-    /^(?:[A-Z]{1,6}-?\d{2,}[A-Z0-9-]*|\d{2}-\d{4,}-\d{2,}|\d{6,}[A-Z]*|\d{4,}[A-Z]{2}|ABP-?N60B-?\d{5}L)$/.test(
+    /^(?:[A-Z]{1,6}-?\d{2,}[A-Z0-9-]*|\d{2}-\d{4,}-\d{2,}|\d{2}-\d{3}|\d{5,}[A-Z]*|\d{4,}[A-Z]{2}|ABP-?N60B-?\d{5}L)$/.test(
       t,
     ),
   );
@@ -77,6 +77,26 @@ export function candidates(parts: Part[], truck: Truck, category: Part["category
 }
 
 export function popularParts(parts: Part[], truck: Truck) {
+  if (
+    !["Cascadia", "VNL 760", "VNL 860"].includes(truck.model) &&
+    !(truck.model === "T680" && truck.engine === "Cummins X15")
+  ) {
+    // Choose parts for the particular build, including a VIN check if an assembly varies.
+    return (
+      [
+        "oil_filter",
+        "brakes",
+        "air_filter",
+        "battery",
+        "fuel_filter",
+        "dryer",
+        "lighting",
+        "alternator",
+      ] as const
+    )
+      .flatMap((key) => candidates(parts, truck, key).slice(0, 1))
+      .slice(0, 4);
+  }
   const main = parts.slice(0, 4);
   // Keep the standard lamp visible for a mismatch. The fit check offers a chassis-specific option.
   return main.map((p) => (p.category === "lighting" ? p : (candidates(parts, truck, p.category)[0] ?? p)));
@@ -103,7 +123,7 @@ export function matchParts(parts: Part[], input: string, truck?: Truck): Part[] 
   const branded = parts.find(
     (p) =>
       words.includes(` ${normalize(p.brand)} `) &&
-      !["Volvo", "Freightliner", "Detroit", "PACCAR"].includes(p.brand),
+      !["Volvo", "Freightliner", "Detroit", "PACCAR", "Mack"].includes(p.brand),
   );
   const matches: Part[] = [];
   for (const category of byCategory) {

@@ -56,6 +56,7 @@ export async function sessionFor(req: Request, secret = "") {
         o.pickup_code,
         o.rush_cents,
         o.core_cents,
+        ...(o.received_at === undefined ? [] : [o.received_at]),
       ]),
     );
   const quoteData = (q: DemoQuote, citation: Source, id: string, expires: number) =>

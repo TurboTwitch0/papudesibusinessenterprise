@@ -1,0 +1,110 @@
+{
+  "AR": {
+    "name": "IDrive Arkansas",
+    "url": "https://www.idrivearkansas.com/"
+  },
+  "AZ": {
+    "name": "AZ 511",
+    "url": "https://www.az511.gov/"
+  },
+  "CA": {
+    "name": "Caltrans QuickMap",
+    "url": "https://quickmap.dot.ca.gov/"
+  },
+  "CO": {
+    "name": "COtrip",
+    "url": "https://www.cotrip.org/"
+  },
+  "FL": {
+    "name": "FL511",
+    "url": "https://fl511.com/"
+  },
+  "GA": {
+    "name": "Georgia 511",
+    "url": "https://511ga.org/"
+  },
+  "IL": {
+    "name": "Getting Around Illinois",
+    "url": "https://www.gettingaroundillinois.com/"
+  },
+  "IN": {
+    "name": "INDOT TrafficWise",
+    "url": "https://511in.org/"
+  },
+  "LA": {
+    "name": "Louisiana 511",
+    "url": "https://www.511la.org/"
+  },
+  "MA": {
+    "name": "Mass511",
+    "url": "https://mass511.com/"
+  },
+  "MD": {
+    "name": "Maryland CHART",
+    "url": "https://chart.maryland.gov/"
+  },
+  "MI": {
+    "name": "Mi Drive",
+    "url": "https://mdotjboss.state.mi.us/MiDrive/"
+  },
+  "MN": {
+    "name": "Minnesota 511",
+    "url": "https://511mn.org/"
+  },
+  "MO": {
+    "name": "MoDOT traveler map",
+    "url": "https://traveler.modot.org/map/"
+  },
+  "NC": {
+    "name": "DriveNC",
+    "url": "https://drivenc.gov/"
+  },
+  "NE": {
+    "name": "Nebraska 511",
+    "url": "https://www.511.nebraska.gov/"
+  },
+  "NJ": {
+    "name": "511NJ",
+    "url": "https://www.511nj.org/"
+  },
+  "NM": {
+    "name": "NMRoads",
+    "url": "https://nmroads.com/"
+  },
+  "NV": {
+    "name": "Nevada 511",
+    "url": "https://www.nvroads.com/"
+  },
+  "OH": {
+    "name": "OHGO",
+    "url": "https://www.ohgo.com/"
+  },
+  "OK": {
+    "name": "Drive Oklahoma",
+    "url": "https://oklahoma.gov/odot/travel/traffic/drive-oklahoma.html"
+  },
+  "OR": {
+    "name": "ODOT TripCheck",
+    "url": "https://www.tripcheck.com/"
+  },
+  "PA": {
+    "name": "511PA",
+    "url": "https://www.511pa.com/"
+  },
+  "TN": {
+    "name": "TDOT SmartWay",
+    "url": "https://smartway.tn.gov/traffic"
+  },
+  "TX": {
+    "name": "DriveTexas",
+    "url": "https://drivetexas.org/"
+  },
+  "UT": {
+    "name": "UDOT Traffic",
+    "url": "https://www.udottraffic.utah.gov/"
+  },
+  "WA": {
+    "name": "WSDOT travel map",
+    "url": "https://wsdot.com/Travel/Real-time/Map/"
+  }
+}

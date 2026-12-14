@@ -132,7 +132,8 @@ test("a SKU yields only its fleet’s price, allowed warehouses and matching doc
   assert.equal(a.citation?.section, "1.1");
   assert.equal(a.quote?.part.price_cents, 4295);
   assert.equal(a.quote?.due, 0);
-  assert.deepEqual(a.quote?.part.stock, { DAL: 18, FTW: 4, HOU: 6, MEM: 5 });
+  assert.deepEqual(a.quote?.part.stock, fleet?.parts[0].stock);
+  assert.deepEqual(Object.values(a.quote?.part.stock ?? {}).slice(0, 4), [18, 4, 6, 5]);
   assert.doesNotMatch(JSON.stringify(a), /Pioneer|PT-SERVICE|PHX/);
   assert.equal(b.citation?.document_id, "PT-SERVICE-02");
   assert.equal(b.citation?.format, "pdf");
@@ -165,11 +166,11 @@ test("document retrieval fails closed on foreign, missing, duplicate, stale or c
 test("catalog, coverage and stock filters return only the selected fleet's compatible choices", async () => {
   const api = client();
   const covered = await api.answer(ask("Which parts are fully covered?"));
-  assert.deepEqual(covered.options, ["P582506", "1231MF", "P582831", "A4711800209"]);
+  assert.deepEqual(covered.options, ["P582506", "1231MF", "P582831", "A4711800209", "DEF002"]);
   const available = await api.answer(ask("Which parts are in stock?"));
   assert.equal(available.options.includes("1231MF"), false);
   const review = await api.answer(ask("Which parts require approval?"));
-  assert.deepEqual(review.options, ["03-42776-010", "P628541"]);
+  assert.deepEqual(review.options, ["03-42776-010", "P628541", "06697"]);
   const alternate = await api.answer(ask("Show all parts", { ...summit, unit_number: "6174" }));
   assert.equal(alternate.options.includes("P582506"), false);
   assert.deepEqual((await api.answer(ask("oil filtter"))).options, ["P582506"]);
@@ -193,7 +194,7 @@ test("context conflicts, unsupported scenarios, ambiguous input and conversation
     "order two batteries",
     "headlight after a collision",
     "what about a radiator?",
-    "how much is a tire?",
+    "how much is a radiator?",
   ]) {
     const choice = await api.answer({ ...ask(query), previous_sku: "P582506" });
     assert.equal(choice.quote, undefined, query);
@@ -470,6 +471,8 @@ test("combined stock and policy filters preserve each constraint", async () => {
     "P582831",
     "A4711800209",
     "K182237",
+    "K020366",
+    "DEF002",
   ]);
 });
 
@@ -799,4 +802,63 @@ test("the order lookup only links to matching verified records for this unit", a
   );
   assert.equal(missing.orderId, undefined);
   await api.send(ask("Show my orders", summit, [{ ...first.order, po: "replaced" }]), 409);
+});
+
+test("a signed pickup acknowledgment is scoped, idempotent and never consumes stock twice", async () => {
+  const api = client();
+  const confirmed = await api.order(confirm(await api.proof("P582506")));
+  const { order, orders } = confirmed;
+  const command = {
+    action: "receive",
+    context: summit,
+    accepted: true,
+    order_id: order.id,
+    orders,
+    pickup_code: order.pickup_code,
+  };
+  assert.ok(order.pickup_code);
+  await api.send({ ...command, accepted: false }, 400);
+  await api.send({ ...command, context: memphis }, 409);
+  await api.send({ ...command, pickup_code: "000000" }, 409);
+  await api.send({ ...command, pickup_code: "13" }, 400);
+  const saved = await api.order(command);
+  assert.equal(saved.orders.length, 1);
+  assert.ok(saved.order.received_at && saved.order.received_at >= order.updated_at);
+  assert.notEqual(saved.order.seal, order.seal);
+  assert.deepEqual((await api.order({ ...command, orders: saved.orders })).order, saved.order);
+  const stock = await api.answer(ask("P582506", summit, saved.orders));
+  assert.equal(stock.quote?.stock.available, 17);
+  const code = await api.answer(ask("What's my pickup code?", summit, saved.orders));
+  assert.equal(code.orderId, undefined);
+  await api.send(ask("P582506", summit, [{ ...saved.order, received_at: undefined }]), 409);
+  await api.send(ask("P582506", summit, [{ ...order, received_at: order.created_at + 1000 }]), 409);
+});
+
+test("simulated delivery requires a released courier order with the same unit, hub and priority", async () => {
+  const api = client();
+  const context = { ...summit, priority: "roadside" as const };
+  const first = await api.order({
+    ...confirm(await api.proof("K297277", context), [], context),
+    destination: "I-30 east exit 4",
+  });
+  const command = {
+    action: "receive",
+    context,
+    accepted: true,
+    order_id: first.order.id,
+    orders: first.orders,
+  };
+  await api.send(command, 409);
+  const paid = await api.order(pay(first.orders, context));
+  await api.send({ ...command, orders: paid.orders, pickup_code: "123456" }, 409);
+  await api.send({ ...command, orders: paid.orders, context: summit }, 409);
+  const done = await api.order({ ...command, orders: paid.orders });
+  assert.equal(done.order.driver_cents, 3500);
+  assert.ok(done.order.received_at);
+  assert.equal(done.order.pickup_code, undefined);
+  assert.equal(done.order.destination, "I-30 east exit 4");
+  const request = (await api.answer(ask("03-42776-010"))).reviewProof;
+  assert.ok(request);
+  const review = await api.order({ ...confirm(request), mode: "approval" });
+  await api.send({ ...command, context: summit, order_id: review.order.id, orders: review.orders }, 409);
 });

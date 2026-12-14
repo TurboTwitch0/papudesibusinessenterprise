@@ -1,5 +1,7 @@
 import "server-only";
 import type { DemoFleet, Selection } from "../mock/schema";
+import { hubPosition, locationText } from "./locations";
+import { fuelEstimate, milesLabel, planTrip } from "../mock/network";
 import { truckDetails } from "../mock/selection";
 import { type DemoOrder, type DemoQuote, money } from "../mock/simulation";
 import type { AssistantAnswer, FleetTopic } from "./contracts";
@@ -62,7 +64,7 @@ export function explainQuote(q: DemoQuote, fleet: DemoFleet, question: string) {
   const isDD15 = part.category === "oil_filter" && truck.engine === "Detroit DD15" && truck.year >= 2021;
   if (details) {
     info.push(
-      `The fleet catalog lists a ${part.warranty_months}-month parts warranty and ${q.core ? `a refundable ${money(q.core)} core deposit` : "no core charge"}. ${part.in_box}`,
+      `The fleet catalog lists ${part.warranty_months ? `a ${part.warranty_months}-month parts warranty` : "no parts warranty for this consumable"} and ${q.core ? `a refundable ${money(q.core)} core deposit` : "no core charge"}. ${part.in_box}`,
     );
   } else if (isDD15 && technical) {
     if (/\b(next|due|overdue)\b/i.test(question))
@@ -168,7 +170,30 @@ export function fleetAnswer(
     options: [],
     tools: [topic === "orders" ? "read_order_history" : "check_fleet_context"],
   };
-  if (topic === "limits") {
+  if (topic === "trip") {
+    const text = locationText(question);
+    const named = fleet.hubs
+      .map((h) => ({ h, index: hubPosition(text, h) }))
+      .filter((entry) => entry.index >= 0)
+      .sort((a, b) => a.index - b.index);
+    const from = named.length === 2 ? named[0].h : hub;
+    const to = named.at(-1)?.h;
+    const trip = to && named.length <= 2 ? planTrip(fleet.hubs, from.hub_id, to.hub_id) : null;
+    const fuel = trip && fuelEstimate(trip.miles, truck.mpg, 3.85);
+    if (to && trip && fuel) {
+      result.trip = { from: from.hub_id, to: to.hub_id };
+      result.message = `From ${city(from)} to ${city(to)}, the sample route covers ${milesLabel(trip.miles)} across ${trip.stops.length} hubs. At ${truck.mpg} MPG and $3.85/gal, allow about ${fuel.gallons} gallons or ${money(fuel.cents)}. Open the planner to adjust costs or check parts along the way. Confirm routing with dispatch.`;
+    } else
+      result.message = `Choose two different hubs in the trip planner for ${unit}. You can adjust diesel prices and MPG, check parts at each stop and save the route on this device.`;
+  } else if (topic === "garage") {
+    result.message = `${fleet.name} has ${fleet.trucks.length} units. You're working on the ${truck.year} ${truck.make} ${truck.model} (${unit}). Open the garage to switch trucks, review service targets or start a pre-trip log.`;
+  } else if (topic === "map") {
+    result.message = `Your selected parts counter is in ${hub.name} on ${hub.corridor}. The map compares compatible parts across ${fleet.hubs.length} hubs, with straight-line distances from ${city(hub)}. Choose a hub to update your order location.`;
+  } else if (topic === "check") {
+    result.message = `Use the walkaround when parked to record six checks for ${unit}. Flag anything the fleet needs to review and add a note. This local log cannot replace a required inspection or send a defect report.`;
+  } else if (topic === "service") {
+    result.message = `Open the service log for ${unit} to update its mileage, record service and set the next target. You can export the last 40 entries from History.`;
+  } else if (topic === "limits") {
     result.message =
       truck.preapproval_cents === 0
         ? `${fleet.name} requires ${manager} to review every order for ${unit}. A review request doesn’t hold inventory or charge you.`
@@ -192,9 +217,11 @@ export function fleetAnswer(
         o.company_id === context.company_id &&
         o.unit_number === context.unit_number &&
         (!id || o.id === id) &&
-        (id || ((!requests || o.status === "review") && (!pickup || !!o.pickup_code))),
+        (id || ((!requests || o.status === "review") && (!pickup || (!!o.pickup_code && !o.received_at)))),
     );
-    const recent = matches.sort((a, b) => b.updated_at - a.updated_at)[0];
+    const recent = matches.sort(
+      (a, b) => (b.received_at ?? b.updated_at) - (a.received_at ?? a.updated_at),
+    )[0];
     if (recent) {
       result.orderId = recent.id;
       result.message = `${id ? "Here’s that record" : "Here’s the latest match"} for ${unit}. Open My orders to search the fleet’s history by PO, SKU or unit.`;

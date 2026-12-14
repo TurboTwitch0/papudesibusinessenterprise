@@ -2,7 +2,7 @@ import { ArrowUpRight, Check, Clock3, ShieldCheck, ShoppingCart, Zap } from "luc
 import type { AssistantAnswer } from "@/agent/contracts";
 import type { DemoFleet, Part } from "@/mock/schema";
 import { type DemoOrder, type DemoQuote, inventory, money } from "@/mock/simulation";
-import { city, dollars, hasLine, lineFor, type OrderLine } from "@/mock/worklist";
+import { alternateHubs, city, dollars, hasLine, lineFor, type OrderLine } from "@/mock/worklist";
 import { Alternatives, Breakdown, PartDetails, ProductLine, useExpiry, revealDetails } from "./Commercial";
 import { FitBadge } from "./PartCards";
 
@@ -17,6 +17,7 @@ export function QuoteCard({
   busy,
   onRefresh,
   onSwitchHub,
+  onMap,
   onReview,
   onQuick,
   onEdit,
@@ -31,6 +32,7 @@ export function QuoteCard({
   busy: boolean;
   onRefresh: () => void;
   onSwitchHub: (hubId: string, sku: string) => void;
+  onMap: (sku: string) => void;
   onReview: () => void;
   onQuick: (part: Part) => void;
   onEdit: () => void;
@@ -51,12 +53,7 @@ export function QuoteCard({
         o.hub_id === q.hub_id &&
         o.unit_number === q.unit_number,
     );
-  const alternatives = fleet.hubs
-    .filter((h) => h.hub_id !== hub.hub_id)
-    .map((h) => ({ ...h, available: inventory(part, { ...q, hub_id: h.hub_id }, orders).available }))
-    .sort(
-      (a, b) => Number(b.available > 0) - Number(a.available > 0) || a.express_minutes - b.express_minutes,
-    );
+  const alternatives = alternateHubs(fleet, q, orders, answer.requestedHub);
 
   return (
     <section className="quote" aria-label="Part quote">
@@ -169,7 +166,7 @@ export function QuoteCard({
       )}
       <PartDetails part={part} />
       {!fits && <Alternatives q={q} fleet={fleet} orders={orders} onChange={onQuick} busy={busy} />}
-      {fits && alternatives.length > 0 && (
+      {fits && fleet.hubs.length > 1 && (
         <details
           className="hub-choices"
           onToggle={revealDetails}
@@ -179,7 +176,7 @@ export function QuoteCard({
           {alternatives.map((h) => (
             <div key={h.hub_id}>
               <span>
-                {h.name}
+                {h.name} · {h.miles.toLocaleString("en-US")} mi direct
                 <small>
                   {h.available ? `${h.available} in stock · ${h.address}` : "Out of stock"}
                   {h.available > 0 && q.priority
@@ -199,6 +196,9 @@ export function QuoteCard({
               )}
             </div>
           ))}
+          <button type="button" className="text-button" disabled={busy} onClick={() => onMap(part.sku)}>
+            Compare all hubs <ArrowUpRight size={16} />
+          </button>
         </details>
       )}
       {(!fits || !stock.available) && (

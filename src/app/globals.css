@@ -3,3 +3,6 @@
 @import "./fleet.css";
 @import "./interactions.css";
 @import "./operations.css";
+
+@import "./dispatch.css";
+@import "./network.css";

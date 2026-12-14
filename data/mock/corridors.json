@@ -1,0 +1,452 @@
+[
+  {
+    "from": "SEA",
+    "to": "PDX",
+    "miles": 174,
+    "via": "I-5"
+  },
+  {
+    "from": "PDX",
+    "to": "OAK",
+    "miles": 629,
+    "via": "I-5"
+  },
+  {
+    "from": "PDX",
+    "to": "SLC",
+    "miles": 766,
+    "via": "I-84"
+  },
+  {
+    "from": "SEA",
+    "to": "MSP",
+    "miles": 1658,
+    "via": "I-90 / I-94"
+  },
+  {
+    "from": "OAK",
+    "to": "ONT",
+    "miles": 408,
+    "via": "I-5"
+  },
+  {
+    "from": "OAK",
+    "to": "SLC",
+    "miles": 735,
+    "via": "I-80"
+  },
+  {
+    "from": "SLC",
+    "to": "LAS",
+    "miles": 422,
+    "via": "I-15"
+  },
+  {
+    "from": "SLC",
+    "to": "DEN",
+    "miles": 521,
+    "via": "I-80 / I-25"
+  },
+  {
+    "from": "SLC",
+    "to": "OMA",
+    "miles": 937,
+    "via": "I-80"
+  },
+  {
+    "from": "LAS",
+    "to": "ONT",
+    "miles": 234,
+    "via": "I-15"
+  },
+  {
+    "from": "ONT",
+    "to": "PHX",
+    "miles": 336,
+    "via": "I-10"
+  },
+  {
+    "from": "LAS",
+    "to": "PHX",
+    "miles": 300,
+    "via": "US 93"
+  },
+  {
+    "from": "ONT",
+    "to": "ABQ",
+    "miles": 760,
+    "via": "I-40"
+  },
+  {
+    "from": "LAS",
+    "to": "ABQ",
+    "miles": 576,
+    "via": "US 93 / I-40"
+  },
+  {
+    "from": "PHX",
+    "to": "ABQ",
+    "miles": 465,
+    "via": "I-17 / I-40"
+  },
+  {
+    "from": "PHX",
+    "to": "ELP",
+    "miles": 430,
+    "via": "I-10"
+  },
+  {
+    "from": "ONT",
+    "to": "ELP",
+    "miles": 766,
+    "via": "I-10"
+  },
+  {
+    "from": "ELP",
+    "to": "ABQ",
+    "miles": 267,
+    "via": "I-25"
+  },
+  {
+    "from": "ABQ",
+    "to": "DEN",
+    "miles": 448,
+    "via": "I-25"
+  },
+  {
+    "from": "ABQ",
+    "to": "AMA",
+    "miles": 288,
+    "via": "I-40"
+  },
+  {
+    "from": "AMA",
+    "to": "DEN",
+    "miles": 439,
+    "via": "US 287"
+  },
+  {
+    "from": "AMA",
+    "to": "FTW",
+    "miles": 340,
+    "via": "US 287"
+  },
+  {
+    "from": "AMA",
+    "to": "OKC",
+    "miles": 260,
+    "via": "I-40"
+  },
+  {
+    "from": "ELP",
+    "to": "SAT",
+    "miles": 552,
+    "via": "I-10"
+  },
+  {
+    "from": "ELP",
+    "to": "FTW",
+    "miles": 604,
+    "via": "I-10 / I-20"
+  },
+  {
+    "from": "SAT",
+    "to": "HOU",
+    "miles": 197,
+    "via": "I-10"
+  },
+  {
+    "from": "SAT",
+    "to": "FTW",
+    "miles": 266,
+    "via": "I-35"
+  },
+  {
+    "from": "SAT",
+    "to": "DAL",
+    "miles": 276,
+    "via": "I-35"
+  },
+  {
+    "from": "FTW",
+    "to": "DAL",
+    "miles": 34,
+    "via": "I-30"
+  },
+  {
+    "from": "FTW",
+    "to": "OKC",
+    "miles": 201,
+    "via": "I-35"
+  },
+  {
+    "from": "DAL",
+    "to": "OKC",
+    "miles": 206,
+    "via": "I-35"
+  },
+  {
+    "from": "DAL",
+    "to": "HOU",
+    "miles": 241,
+    "via": "I-45"
+  },
+  {
+    "from": "DAL",
+    "to": "LIT",
+    "miles": 318,
+    "via": "I-30"
+  },
+  {
+    "from": "HOU",
+    "to": "MSY",
+    "miles": 348,
+    "via": "I-10"
+  },
+  {
+    "from": "HOU",
+    "to": "LIT",
+    "miles": 434,
+    "via": "I-69 / US 59"
+  },
+  {
+    "from": "HOU",
+    "to": "JAX",
+    "miles": 878,
+    "via": "I-10"
+  },
+  {
+    "from": "OKC",
+    "to": "LIT",
+    "miles": 340,
+    "via": "I-40"
+  },
+  {
+    "from": "OKC",
+    "to": "MCI",
+    "miles": 352,
+    "via": "I-35"
+  },
+  {
+    "from": "OKC",
+    "to": "STL",
+    "miles": 500,
+    "via": "I-44"
+  },
+  {
+    "from": "DEN",
+    "to": "MCI",
+    "miles": 605,
+    "via": "I-70"
+  },
+  {
+    "from": "DEN",
+    "to": "OMA",
+    "miles": 540,
+    "via": "I-76 / I-80"
+  },
+  {
+    "from": "MCI",
+    "to": "OMA",
+    "miles": 187,
+    "via": "I-29"
+  },
+  {
+    "from": "MCI",
+    "to": "STL",
+    "miles": 249,
+    "via": "I-70"
+  },
+  {
+    "from": "MCI",
+    "to": "MSP",
+    "miles": 437,
+    "via": "I-35"
+  },
+  {
+    "from": "OMA",
+    "to": "CHI",
+    "miles": 467,
+    "via": "I-80"
+  },
+  {
+    "from": "OMA",
+    "to": "MSP",
+    "miles": 379,
+    "via": "I-80 / I-35"
+  },
+  {
+    "from": "MSP",
+    "to": "CHI",
+    "miles": 409,
+    "via": "I-94"
+  },
+  {
+    "from": "CHI",
+    "to": "STL",
+    "miles": 298,
+    "via": "I-55"
+  },
+  {
+    "from": "CHI",
+    "to": "IND",
+    "miles": 184,
+    "via": "I-65"
+  },
+  {
+    "from": "CHI",
+    "to": "DET",
+    "miles": 283,
+    "via": "I-94"
+  },
+  {
+    "from": "STL",
+    "to": "IND",
+    "miles": 244,
+    "via": "I-70"
+  },
+  {
+    "from": "STL",
+    "to": "MEM",
+    "miles": 284,
+    "via": "I-55"
+  },
+  {
+    "from": "STL",
+    "to": "BNA",
+    "miles": 309,
+    "via": "I-64 / I-24"
+  },
+  {
+    "from": "IND",
+    "to": "CMH",
+    "miles": 176,
+    "via": "I-70"
+  },
+  {
+    "from": "IND",
+    "to": "BNA",
+    "miles": 288,
+    "via": "I-65"
+  },
+  {
+    "from": "DET",
+    "to": "CMH",
+    "miles": 203,
+    "via": "I-75 / US 23"
+  },
+  {
+    "from": "DET",
+    "to": "PIT",
+    "miles": 287,
+    "via": "I-80 / I-76"
+  },
+  {
+    "from": "CMH",
+    "to": "PIT",
+    "miles": 185,
+    "via": "I-70"
+  },
+  {
+    "from": "CMH",
+    "to": "CLT",
+    "miles": 430,
+    "via": "I-77"
+  },
+  {
+    "from": "PIT",
+    "to": "BWI",
+    "miles": 248,
+    "via": "I-76 / I-70"
+  },
+  {
+    "from": "PIT",
+    "to": "EWR",
+    "miles": 356,
+    "via": "I-76 / I-78"
+  },
+  {
+    "from": "BWI",
+    "to": "EWR",
+    "miles": 186,
+    "via": "I-95"
+  },
+  {
+    "from": "EWR",
+    "to": "BOS",
+    "miles": 228,
+    "via": "I-95 / I-84"
+  },
+  {
+    "from": "BWI",
+    "to": "CLT",
+    "miles": 440,
+    "via": "I-95 / I-85"
+  },
+  {
+    "from": "LIT",
+    "to": "MEM",
+    "miles": 137,
+    "via": "I-40"
+  },
+  {
+    "from": "MEM",
+    "to": "BNA",
+    "miles": 212,
+    "via": "I-40"
+  },
+  {
+    "from": "MEM",
+    "to": "ATL",
+    "miles": 383,
+    "via": "I-22 / I-20"
+  },
+  {
+    "from": "MEM",
+    "to": "MSY",
+    "miles": 395,
+    "via": "I-55"
+  },
+  {
+    "from": "BNA",
+    "to": "ATL",
+    "miles": 250,
+    "via": "I-24 / I-75"
+  },
+  {
+    "from": "BNA",
+    "to": "CLT",
+    "miles": 410,
+    "via": "I-40"
+  },
+  {
+    "from": "ATL",
+    "to": "CLT",
+    "miles": 244,
+    "via": "I-85"
+  },
+  {
+    "from": "ATL",
+    "to": "JAX",
+    "miles": 346,
+    "via": "I-75 / I-10"
+  },
+  {
+    "from": "ATL",
+    "to": "MSY",
+    "miles": 470,
+    "via": "I-85 / I-65"
+  },
+  {
+    "from": "MSY",
+    "to": "JAX",
+    "miles": 548,
+    "via": "I-10"
+  },
+  {
+    "from": "JAX",
+    "to": "MIA",
+    "miles": 347,
+    "via": "I-95"
+  }
+]

@@ -28,6 +28,15 @@ export const requestSchema = z.discriminatedUnion("action", [
   }),
   base.extend({ action: z.literal("cancel"), order_id: id }),
   base.extend({
+    action: z.literal("receive"),
+    accepted: z.literal(true),
+    order_id: id,
+    pickup_code: z
+      .string()
+      .regex(/^\d{6}$/)
+      .optional(),
+  }),
+  base.extend({
     action: z.literal("mock_payment"),
     event: z.strictObject({
       type: z.literal("payment.completed"),
@@ -52,7 +61,9 @@ export type Source = {
   excerpt: string;
 };
 export type ProviderName = "local" | "openai" | "gemini" | "groq";
-export type FleetTopic = "orders" | "limits" | "hub" | "roadside";
+export type DriverTopic = "map" | "garage" | "trip" | "check" | "service";
+export type TripRequest = { from: string; to: string };
+export type FleetTopic = DriverTopic | "orders" | "limits" | "hub" | "roadside";
 export type AssistantAnswer = {
   kind: "answer";
   provider: ProviderName;
@@ -68,6 +79,8 @@ export type AssistantAnswer = {
   references?: { title: string; url: string }[];
   citation?: Source;
   showLocations?: boolean;
+  requestedHub?: string;
+  trip?: TripRequest;
   requiresHubChange?: boolean;
   showPolicy?: boolean;
   tools: string[];

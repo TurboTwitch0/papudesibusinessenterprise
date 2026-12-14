@@ -1,5 +1,30 @@
 import type { DemoFleet, Hub, Selection } from "./schema";
-import { type DemoQuote, money, quotePart } from "./simulation";
+import { type DemoQuote, type DemoOrder, inventory, money, quotePart } from "./simulation";
+import { directMiles } from "./network";
+
+// Keep a requested counter, the closest options and the quickest local dispatch in reach.
+export function alternateHubs(fleet: DemoFleet, q: DemoQuote, orders: DemoOrder[], requested?: string) {
+  const alternatives = fleet.hubs
+    .filter((h) => h.hub_id !== q.hub_id)
+    .map((h) => ({
+      ...h,
+      available: inventory(q.part, { ...q, hub_id: h.hub_id }, orders).available,
+      miles: directMiles(q.hub, h),
+    }))
+    .filter((h) => h.available > 0 || h.name === requested);
+  const express = alternatives
+    .filter((h) => h.available > 0)
+    .sort((a, b) => a.express_minutes - b.express_minutes || a.miles - b.miles)[0];
+  const sorted = alternatives.sort(
+    (a, b) =>
+      Number(b.name === requested) - Number(a.name === requested) ||
+      (q.priority ? a.express_minutes - b.express_minutes : 0) ||
+      a.miles - b.miles,
+  );
+  const short = sorted.slice(0, 4);
+  if (express && !short.includes(express)) short[3] = express;
+  return short;
+}
 
 // These are saved intentions, never orders, authorizations or inventory holds.
 export type OrderLine = {

@@ -2,7 +2,9 @@
 import {
   ChevronDown,
   Clock3,
+  Map as MapIcon,
   MapPin,
+  Warehouse,
   MessageSquareText,
   Moon,
   Package,
@@ -11,19 +13,39 @@ import {
   Truck,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import type { DemoFleet, FleetOption, Selection, Part } from "@/mock/schema";
+import type { DemoFleet, FleetOption, Selection, Part, Truck as Rig } from "@/mock/schema";
 import { requiredRecord, truckDetails } from "@/mock/selection";
 import { type DemoOrder, type OrderDetails, quotePart } from "@/mock/simulation";
 import { city, type OrderLine } from "@/mock/worklist";
 import { Assistant } from "./Assistant";
 import { askAssistant, type Turn, updateOrder } from "./api";
 import { Catalog, DemoSettings, Dialog, MockCheckout, TruckForm } from "./Dialogs";
+import { Garage, RoadTools, type LogTab } from "./Garage";
+import { HubNetwork, type HubView } from "./HubNetwork";
+import { useDriverBook } from "./useDriverBook";
+import { UnitLog } from "./UnitLog";
+import type { DriverTopic, TripRequest } from "@/agent/contracts";
 import { OrderDrawer } from "./OrderDrawer";
 import { OrderDocument, OrderHistory } from "./Orders";
 import { useLedger } from "./useLedger";
 import { TruckBanner, Wordmark } from "./Visuals";
 
 type DemoProps = { fleet: DemoFleet; selection: Selection; directory: FleetOption[] };
+type View = "chat" | "orders" | "garage" | HubView;
+function linkedView(): View {
+  switch (window.location.hash) {
+    case "#orders":
+      return "orders";
+    case "#garage":
+      return "garage";
+    case "#hubs":
+      return "hubs";
+    case "#trip":
+      return "trip";
+    default:
+      return "chat";
+  }
+}
 type Quick = { kind: "quick"; sku: string; turn?: Turn; expanded: boolean };
 type Overlay =
   | "settings"
@@ -84,14 +106,19 @@ function ThemeButton() {
 
 export function Demo({ directory, fleet, selection: initialSelection }: DemoProps) {
   const [selection, setSelection] = useState(initialSelection);
-  const [view, setView] = useState<"chat" | "orders">("chat");
+  const [view, setView] = useState<View>("chat");
+  const [log, setLog] = useState<{ truck: Rig; tab: LogTab } | null>(null);
+  const [sku, setSku] = useState("");
+  const [requestedTrip, setTrip] = useState<TripRequest>();
+  const [mapKey, setMapKey] = useState(0);
+  const tools = useDriverBook(fleet);
   const [overlay, setOverlay] = useState<Overlay>(null);
   const ledger = useLedger(fleet);
   const { orders, lines, archived, restored } = ledger;
-  const { hub } = truckDetails(fleet, selection);
+  const { truck, hub } = truckDetails(fleet, selection);
   const approvals =
     lines.filter((l) => l.action !== "saved").length + orders.filter((o) => o.status === "review").length;
-  const count = lines.length + orders.filter((o) => o.status !== "cancelled").length;
+  const count = lines.length + orders.filter((o) => o.status !== "cancelled" && !o.received_at).length;
   const [turns, setTurns] = useState<Turn[]>([]);
   const [error, setError] = useState("");
   const [status, setStatus] = useState("");
@@ -114,8 +141,52 @@ export function Demo({ directory, fleet, selection: initialSelection }: DemoProp
     if (id && orders.some((o) => o.id === id && o.status === "pending")) {
       setView("orders");
       setOverlay({ kind: "payment", id });
-    }
+    } else setView(linkedView());
   }, [restored, orders]);
+
+  useEffect(() => {
+    const open = () => {
+      if (window.location.hash.startsWith("#checkout-")) return;
+      setOverlay(null);
+      setLog(null);
+      setSku("");
+      setTrip(undefined);
+      setView(linkedView());
+      window.scrollTo(0, 0);
+    };
+    window.addEventListener("hashchange", open);
+    return () => window.removeEventListener("hashchange", open);
+  }, []);
+  function navigate(page: View) {
+    const hash = page === "chat" ? "" : `#${page}`;
+    if (window.location.hash !== hash && !window.location.hash.startsWith("#checkout-"))
+      window.history.replaceState(null, "", window.location.pathname + window.location.search + hash);
+    setView(page);
+    window.scrollTo(0, 0);
+  }
+  function openMap(mode: HubView = "hubs", part = "", pair?: TripRequest) {
+    if (busy.current) return;
+    close();
+    setSku(part);
+    setTrip(pair);
+    setMapKey((k) => k + 1);
+    navigate(mode);
+  }
+  function openLog(t: Rig, tab: LogTab) {
+    if (busy.current) return;
+    close();
+    setLog({ truck: t, tab });
+  }
+  function changeUnit(t: Rig): Selection {
+    return t.unit_number === selection.unit_number
+      ? selection
+      : { ...selection, unit_number: t.unit_number, hub_id: t.home_hub };
+  }
+  function driverAction(topic: DriverTopic, pair?: TripRequest) {
+    if (topic === "garage") navigate("garage");
+    else if (topic === "check" || topic === "service") openLog(truck, topic);
+    else openMap(topic === "map" ? "hubs" : "trip", "", pair);
+  }
 
   const close = () => {
     if (window.location.hash.startsWith("#checkout-")) {
@@ -151,7 +222,7 @@ export function Demo({ directory, fleet, selection: initialSelection }: DemoProp
     if (busy.current) return;
     const version = generation.current;
     close();
-    setView("chat");
+    navigate("chat");
     void run("Checking your fleet’s catalog and policy…", async () => {
       const previous = turns.findLast((turn) => !!turn.answer.quote)?.answer.quote?.part.sku;
       const next = await askAssistant(input, selection, orders, previous);
@@ -164,7 +235,11 @@ export function Demo({ directory, fleet, selection: initialSelection }: DemoProp
     setError("");
   }
   function applyContext(next: Selection) {
-    window.history.replaceState(null, "", `/?${new URLSearchParams(next)}`);
+    window.history.replaceState(
+      null,
+      "",
+      `/?${new URLSearchParams(next)}${view === "chat" ? "" : `#${view}`}`,
+    );
     setSelection(next);
     setOverlay(null);
     clearChat();
@@ -176,7 +251,7 @@ export function Demo({ directory, fleet, selection: initialSelection }: DemoProp
       const turn = await askAssistant(question, next, orders, previousSku);
       if (version !== generation.current) return;
       applyContext(next);
-      setView("chat");
+      navigate("chat");
       setTurns([turn]);
     });
   }
@@ -215,8 +290,7 @@ export function Demo({ directory, fleet, selection: initialSelection }: DemoProp
   }
   function showOrders() {
     close();
-    setView("orders");
-    window.scrollTo(0, 0);
+    navigate("orders");
   }
   function documentFor(order: DemoOrder, archived = false) {
     close();
@@ -268,6 +342,27 @@ export function Demo({ directory, fleet, selection: initialSelection }: DemoProp
       documentFor(result.order);
     });
   }
+  function reorder(order: DemoOrder) {
+    if (busy.current || order.status !== "confirmed") return;
+    const part = requiredRecord(fleet.parts.find((p) => p.sku === order.sku));
+    quickOrder(part, false, contextOf(order));
+  }
+  function receive(order: DemoOrder, code?: string) {
+    if (busy.current || order.status !== "confirmed" || order.received_at) return;
+    void run("Recording receipt…", async () => {
+      const result = await ledger.change((current) =>
+        updateOrder({
+          action: "receive",
+          accepted: true,
+          order_id: order.id,
+          context: contextOf(order),
+          orders: current,
+          ...(code ? { pickup_code: code } : {}),
+        }),
+      );
+      documentFor(result.order);
+    });
+  }
   function checkout(order: DemoOrder) {
     if (busy.current || order.status !== "pending") return;
     setError("");
@@ -281,7 +376,8 @@ export function Demo({ directory, fleet, selection: initialSelection }: DemoProp
     void run("Updating your local session…", async () => {
       await ledger.clear(keep);
       clearChat();
-      setView(keep ? "orders" : "chat");
+      if (!keep) tools.reset();
+      navigate(keep ? "orders" : "chat");
       close();
     });
   }
@@ -301,7 +397,7 @@ export function Demo({ directory, fleet, selection: initialSelection }: DemoProp
             className="brand"
             aria-label="OrbitTrucks home"
             onClick={() => {
-              setView("chat");
+              navigate("chat");
               clearChat();
             }}
           >
@@ -311,9 +407,25 @@ export function Demo({ directory, fleet, selection: initialSelection }: DemoProp
             <button
               type="button"
               aria-current={view === "chat" ? "page" : undefined}
-              onClick={() => setView("chat")}
+              onClick={() => navigate("chat")}
             >
               <MessageSquareText size={19} /> Assistant
+            </button>
+            <button
+              type="button"
+              aria-current={view === "garage" ? "page" : undefined}
+              disabled={!!status}
+              onClick={() => navigate("garage")}
+            >
+              <Warehouse size={19} /> Garage
+            </button>
+            <button
+              type="button"
+              aria-current={view === "hubs" || view === "trip" ? "page" : undefined}
+              disabled={!!status}
+              onClick={() => openMap()}
+            >
+              <MapIcon size={19} /> Hub map
             </button>
             <button
               type="button"
@@ -360,12 +472,12 @@ export function Demo({ directory, fleet, selection: initialSelection }: DemoProp
         </div>
       </header>
       <main className="shell" inert={!restored} aria-busy={!restored}>
-        {ledger.volatile && (
+        {(ledger.volatile || tools.volatile) && (
           <p role="status" className="blocked">
             Browser storage is unavailable. Changes will last only until this page is closed or refreshed.
           </p>
         )}
-        {(view === "orders" || turns.length === 0) && (
+        {(view === "orders" || (view === "chat" && turns.length === 0)) && (
           <TruckBanner
             fleet={fleet}
             selection={selection}
@@ -375,7 +487,44 @@ export function Demo({ directory, fleet, selection: initialSelection }: DemoProp
             onPriority={togglePriority}
           />
         )}
-        {view === "chat" ? (
+        {view === "garage" ? (
+          <Garage
+            fleet={fleet}
+            selection={selection}
+            book={tools.book}
+            onEdit={edit}
+            onLog={openLog}
+            onUse={(t) => {
+              applyContext(changeUnit(t));
+              navigate("chat");
+            }}
+          />
+        ) : view === "hubs" || view === "trip" ? (
+          <HubNetwork
+            requestedTrip={requestedTrip}
+            key={mapKey}
+            mode={view}
+            fleet={fleet}
+            selection={selection}
+            orders={orders}
+            tools={tools}
+            sku={sku}
+            busy={!!status}
+            onEdit={edit}
+            onMode={(mode, part) => {
+              setSku(part);
+              navigate(mode);
+            }}
+            onUse={(h, part) => {
+              const next = { ...selection, hub_id: h.hub_id };
+              if (part) quickOrder(part, false, next);
+              else {
+                applyContext(next);
+                navigate("chat");
+              }
+            }}
+          />
+        ) : view === "chat" ? (
           <Assistant
             key={`${selection.company_id}/${selection.unit_number}/${selection.hub_id}`}
             fleet={fleet}
@@ -391,6 +540,8 @@ export function Demo({ directory, fleet, selection: initialSelection }: DemoProp
               if (!busy.current) setOverlay("catalog");
             }}
             onEdit={edit}
+            onDriver={driverAction}
+            onMap={(part) => openMap("hubs", part)}
             onSwitchHub={(id, sku) => loadQuestion({ ...selection, hub_id: id }, sku)}
             onReview={(turn) => {
               if (turn.answer.quote) quickOrder(turn.answer.quote.part, false, selection, turn);
@@ -404,6 +555,7 @@ export function Demo({ directory, fleet, selection: initialSelection }: DemoProp
           />
         ) : (
           <OrderHistory
+            onReorder={reorder}
             fleet={fleet}
             orders={orders}
             archived={archived}
@@ -415,7 +567,7 @@ export function Demo({ directory, fleet, selection: initialSelection }: DemoProp
             onDocument={documentFor}
             onFind={() => {
               clearChat();
-              setView("chat");
+              navigate("chat");
             }}
           />
         )}
@@ -424,12 +576,34 @@ export function Demo({ directory, fleet, selection: initialSelection }: DemoProp
             {error}
           </p>
         )}
+        {view === "chat" && !turns.length && (
+          <RoadTools
+            fleet={fleet}
+            selection={selection}
+            book={tools.book}
+            onLog={openLog}
+            onPlan={() => openMap("trip")}
+          />
+        )}
         <footer>
           <ShieldCheck size={15} />
           Fleet simulation · Local stock only. No real orders, charges or dispatch.
         </footer>
       </main>
 
+      {log && (
+        <UnitLog
+          truck={log.truck}
+          initial={log.tab}
+          fleet={fleet}
+          tools={tools}
+          onClose={() => setLog(null)}
+          onPart={(t, p) => {
+            setLog(null);
+            quickOrder(p, true, changeUnit(t));
+          }}
+        />
+      )}
       {overlay === "settings" && (
         <Dialog title="Driver profile" onClose={close} variant="profile-menu" locked={!!status}>
           {error && (
@@ -472,12 +646,24 @@ export function Demo({ directory, fleet, selection: initialSelection }: DemoProp
               <Truck size={17} />
               Change truck or hub
             </button>
+            <button type="button" className="secondary" onClick={() => openMap()}>
+              <MapIcon size={17} />
+              Open hub map
+            </button>
           </div>
         </Dialog>
       )}
       {overlay === "truck" && (
         <Dialog title="Truck details" onClose={close}>
-          <TruckForm directory={directory} selection={selection} onClose={close} onApply={applyContext} />
+          <TruckForm
+            directory={directory}
+            selection={selection}
+            onClose={close}
+            onApply={(next) => {
+              applyContext(next);
+              if (view !== "orders") navigate("chat");
+            }}
+          />
         </Dialog>
       )}
       {overlay === "catalog" && (
@@ -512,6 +698,7 @@ export function Demo({ directory, fleet, selection: initialSelection }: DemoProp
             onAsk={() =>
               ask(`Check ${q.part.sku} for unit #${q.unit_number}. Does it fit and what will I pay?`)
             }
+            onMap={() => openMap("hubs", q.part.sku)}
             onSwitchHub={(hub_id) => quickOrder(q.part, quick.expanded, { ...selection, hub_id })}
             onSubmit={confirm}
             onOrders={showOrders}
@@ -537,13 +724,15 @@ export function Demo({ directory, fleet, selection: initialSelection }: DemoProp
       )}
       {doc && object?.kind === "document" && (
         <Dialog
-          key={doc.status}
+          key={doc.received_at ?? doc.status}
           title={
-            doc.status === "confirmed"
-              ? "Order confirmed"
-              : doc.status === "review"
-                ? "Request submitted"
-                : "Order details"
+            doc.received_at
+              ? "Order completed"
+              : doc.status === "confirmed"
+                ? "Order confirmed"
+                : doc.status === "review"
+                  ? "Request submitted"
+                  : "Order details"
           }
           onClose={close}
           drawer
@@ -551,6 +740,8 @@ export function Demo({ directory, fleet, selection: initialSelection }: DemoProp
           locked={!!status}
         >
           <OrderDocument
+            onReorder={reorder}
+            onReceive={receive}
             fleet={fleet}
             order={doc}
             archived={object.archived}

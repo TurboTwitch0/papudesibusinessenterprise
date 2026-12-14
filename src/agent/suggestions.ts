@@ -10,6 +10,10 @@ const examples: Record<Part["category"], string[]> = {
   battery: ["group 31 starting power", "starting batteries", "12 volt starting battery"],
   belt: ["accessory drive strap", "serpentine drive", "accessory belt"],
   brakes: ["front axle pads", "disc pad kit", "friction pads"],
+  wipers: ["windshield blade", "windscreen rubber"],
+  def: ["diesel emissions liquid", "SCR fluid jug"],
+  dryer: ["desiccant element", "air system cartridge"],
+  tire: ["steer axle rubber", "highway tread rubber"],
   alternator: ["160 amp generator", "engine driven generator", "charging generator"],
 };
 

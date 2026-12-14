@@ -15,7 +15,13 @@
         "vin_tail": "NS4821",
         "home_hub": "DAL",
         "preapproval_cents": 50000,
-        "roadside_location": "I-35E N · Mile 432 · Dallas, TX"
+        "roadside_location": "I-35E N · Mile 432 · Dallas, TX",
+        "photo": 8,
+        "body": "Dry van",
+        "duty": "Long haul",
+        "odometer": 286420,
+        "service_at": 288000,
+        "mpg": 7.4
       },
       {
         "unit_number": "3104",
@@ -28,7 +34,13 @@
         "vin_tail": "FW3104",
         "home_hub": "FTW",
         "preapproval_cents": 35000,
-        "roadside_location": "I-35W S · Mile 56 · Fort Worth, TX"
+        "roadside_location": "I-35W S · Mile 56 · Fort Worth, TX",
+        "photo": 9,
+        "body": "Dry van",
+        "duty": "Regional",
+        "odometer": 442180,
+        "service_at": 443000,
+        "mpg": 7
       },
       {
         "unit_number": "5590",
@@ -41,7 +53,13 @@
         "vin_tail": "HT5590",
         "home_hub": "HOU",
         "preapproval_cents": 0,
-        "roadside_location": "I-10 E · Mile 774 · Houston, TX"
+        "roadside_location": "I-10 E · Mile 774 · Houston, TX",
+        "photo": 10,
+        "body": "Refrigerated",
+        "duty": "Long haul",
+        "odometer": 162350,
+        "service_at": 175000,
+        "mpg": 7.6
       },
       {
         "unit_number": "6174",
@@ -54,10 +72,204 @@
         "vin_tail": "VM6174",
         "home_hub": "MEM",
         "preapproval_cents": 12500,
-        "roadside_location": "I-40 W · Mile 12 · Memphis, TN"
+        "roadside_location": "I-40 W · Mile 12 · Memphis, TN",
+        "photo": 11,
+        "body": "Flatbed",
+        "duty": "Regional",
+        "odometer": 378100,
+        "service_at": 377500,
+        "mpg": 6.9
+      },
+      {
+        "unit_number": "7382",
+        "year": 2023,
+        "make": "Peterbilt",
+        "model": "579",
+        "engine": "Cummins X15",
+        "brakes": "Bendix ADB22X",
+        "vin": "1XPBDP9X4PXFT7382",
+        "vin_tail": "FT7382",
+        "home_hub": "CHI",
+        "preapproval_cents": 50000,
+        "roadside_location": "I-55 N · Mile 281 · Chicago, IL",
+        "photo": 0,
+        "body": "Flatbed",
+        "duty": "Long haul",
+        "odometer": 207885,
+        "service_at": 216000,
+        "mpg": 6.8
+      },
+      {
+        "unit_number": "2648",
+        "year": 2022,
+        "make": "International",
+        "model": "LT625",
+        "engine": "Cummins X15",
+        "brakes": "Bendix ADB22X",
+        "vin": "3HSDZAPR5NXFT2648",
+        "vin_tail": "FT2648",
+        "home_hub": "ATL",
+        "preapproval_cents": 40000,
+        "roadside_location": "I-75 S · Mile 253 · Atlanta, GA",
+        "photo": 1,
+        "body": "Refrigerated",
+        "duty": "Long haul",
+        "odometer": 334860,
+        "service_at": 335000,
+        "mpg": 7.1
+      },
+      {
+        "unit_number": "9026",
+        "year": 2024,
+        "make": "Western Star",
+        "model": "49X",
+        "engine": "Detroit DD15",
+        "brakes": "Bendix ADB22X",
+        "vin": "5KJJPWDR7RXFT9026",
+        "vin_tail": "FT9026",
+        "home_hub": "DEN",
+        "preapproval_cents": 60000,
+        "roadside_location": "I-70 E · Mile 279 · Denver, CO",
+        "photo": 2,
+        "body": "Dump truck",
+        "duty": "Vocational",
+        "odometer": 86200,
+        "service_at": 92000,
+        "mpg": 4.8
+      },
+      {
+        "unit_number": "8651",
+        "year": 2020,
+        "make": "Mack",
+        "model": "Anthem",
+        "engine": "Mack MP8",
+        "brakes": "Bendix ADB22X",
+        "vin": "1M1AN4GY1LXFT8651",
+        "vin_tail": "FT8651",
+        "home_hub": "MSY",
+        "preapproval_cents": 35000,
+        "roadside_location": "I-10 W · Mile 241 · New Orleans, LA",
+        "photo": 3,
+        "body": "Tanker",
+        "duty": "Regional",
+        "odometer": 410725,
+        "service_at": 410000,
+        "mpg": 6.2
+      },
+      {
+        "unit_number": "4516",
+        "year": 2022,
+        "make": "Peterbilt",
+        "model": "389",
+        "engine": "Cummins X15",
+        "brakes": "Bendix ADB22X",
+        "vin": "1XPXD49X4NXFT4516",
+        "vin_tail": "FT4516",
+        "home_hub": "SLC",
+        "preapproval_cents": 75000,
+        "roadside_location": "I-80 W · Mile 120 · Salt Lake City, UT",
+        "photo": 4,
+        "body": "Heavy haul",
+        "duty": "Vocational",
+        "odometer": 349460,
+        "service_at": 360000,
+        "mpg": 5.4
+      },
+      {
+        "unit_number": "1273",
+        "year": 2023,
+        "make": "Freightliner",
+        "model": "M2 106",
+        "engine": "Cummins B6.7",
+        "brakes": "Bendix ADB22X",
+        "vin": "1FVACWFC2PXFT1273",
+        "vin_tail": "FT1273",
+        "home_hub": "EWR",
+        "preapproval_cents": 22500,
+        "roadside_location": "I-78 E · Mile 56 · Newark, NJ",
+        "photo": 5,
+        "body": "Box truck",
+        "duty": "Local delivery",
+        "odometer": 92880,
+        "service_at": 94500,
+        "mpg": 9.3
+      },
+      {
+        "unit_number": "6125",
+        "year": 2022,
+        "make": "Kenworth",
+        "model": "T880",
+        "engine": "PACCAR MX-13",
+        "brakes": "Bendix ADB22X",
+        "vin": "1NKZX4TX9NXFT6125",
+        "vin_tail": "FT6125",
+        "home_hub": "OKC",
+        "preapproval_cents": 45000,
+        "roadside_location": "I-40 E · Mile 144 · Oklahoma City, OK",
+        "photo": 6,
+        "body": "Concrete mixer",
+        "duty": "Vocational",
+        "odometer": 122260,
+        "service_at": 125000,
+        "mpg": 4.1
+      },
+      {
+        "unit_number": "5937",
+        "year": 2023,
+        "make": "Volvo",
+        "model": "VNR 300",
+        "engine": "Volvo D13",
+        "brakes": "Bendix ADB22X",
+        "vin": "4V4W19EG0PXFT5937",
+        "vin_tail": "FT5937",
+        "home_hub": "OAK",
+        "preapproval_cents": 30000,
+        "roadside_location": "I-880 N · Mile 40 · Oakland, CA",
+        "photo": 7,
+        "body": "Container",
+        "duty": "Regional",
+        "odometer": 117400,
+        "service_at": 125000,
+        "mpg": 7.8
       }
     ],
-    "hub_ids": ["DAL", "FTW", "HOU", "MEM"],
+    "hub_ids": [
+      "DAL",
+      "FTW",
+      "HOU",
+      "MEM",
+      "SAT",
+      "ELP",
+      "AMA",
+      "OKC",
+      "ABQ",
+      "DEN",
+      "SLC",
+      "LAS",
+      "ONT",
+      "OAK",
+      "PDX",
+      "SEA",
+      "MCI",
+      "OMA",
+      "MSP",
+      "STL",
+      "CHI",
+      "IND",
+      "DET",
+      "CMH",
+      "PIT",
+      "EWR",
+      "BOS",
+      "BWI",
+      "CLT",
+      "BNA",
+      "ATL",
+      "JAX",
+      "MIA",
+      "MSY",
+      "LIT"
+    ],
     "catalog": [
       {
         "sku": "P582506",
@@ -123,6 +335,63 @@
       },
       {
         "sku": "PF46081"
+      },
+      {
+        "sku": "1948921PE"
+      },
+      {
+        "sku": "P550812"
+      },
+      {
+        "sku": "LF3970"
+      },
+      {
+        "sku": "P550428"
+      },
+      {
+        "sku": "B76"
+      },
+      {
+        "sku": "P559000"
+      },
+      {
+        "sku": "P643132"
+      },
+      {
+        "sku": "P629641"
+      },
+      {
+        "sku": "RS4634XP"
+      },
+      {
+        "sku": "P181186"
+      },
+      {
+        "sku": "P607955"
+      },
+      {
+        "sku": "21715813"
+      },
+      {
+        "sku": "DBF5811"
+      },
+      {
+        "sku": "BF46117"
+      },
+      {
+        "sku": "PF7930"
+      },
+      {
+        "sku": "67-221"
+      },
+      {
+        "sku": "K020366"
+      },
+      {
+        "sku": "DEF002"
+      },
+      {
+        "sku": "06697"
       }
     ]
   },
@@ -142,7 +411,13 @@
         "vin_tail": "PT7920",
         "home_hub": "PHX",
         "preapproval_cents": 40000,
-        "roadside_location": "I-10 E · Mile 141 · Phoenix, AZ"
+        "roadside_location": "I-10 E · Mile 141 · Phoenix, AZ",
+        "photo": 8,
+        "body": "Dry van",
+        "duty": "Regional",
+        "odometer": 157823,
+        "service_at": 161000,
+        "mpg": 7.5
       },
       {
         "unit_number": "3305",
@@ -155,10 +430,113 @@
         "vin_tail": "KT3305",
         "home_hub": "DAL",
         "preapproval_cents": 25000,
-        "roadside_location": "I-30 W · Mile 41 · Dallas, TX"
+        "roadside_location": "I-30 W · Mile 41 · Dallas, TX",
+        "photo": 9,
+        "body": "Dry van",
+        "duty": "Long haul",
+        "odometer": 320460,
+        "service_at": 321000,
+        "mpg": 7.3
+      },
+      {
+        "unit_number": "2483",
+        "year": 2024,
+        "make": "Peterbilt",
+        "model": "579",
+        "engine": "Cummins X15",
+        "brakes": "Bendix ADB22X",
+        "vin": "1XPBDP9X3RXFT2483",
+        "vin_tail": "FT2483",
+        "home_hub": "SEA",
+        "preapproval_cents": 45000,
+        "roadside_location": "I-5 N · Mile 160 · Seattle, WA",
+        "photo": 0,
+        "body": "Flatbed",
+        "duty": "Long haul",
+        "odometer": 187222,
+        "service_at": 200000,
+        "mpg": 6.6
+      },
+      {
+        "unit_number": "8702",
+        "year": 2022,
+        "make": "International",
+        "model": "LT625",
+        "engine": "Cummins X15",
+        "brakes": "Bendix ADB22X",
+        "vin": "3HSDZAPR4NXFT8702",
+        "vin_tail": "FT8702",
+        "home_hub": "ONT",
+        "preapproval_cents": 30000,
+        "roadside_location": "I-10 W · Mile 39 · Ontario, CA",
+        "photo": 1,
+        "body": "Refrigerated",
+        "duty": "Long haul",
+        "odometer": 251900,
+        "service_at": 250000,
+        "mpg": 7.2
+      },
+      {
+        "unit_number": "6642",
+        "year": 2024,
+        "make": "Western Star",
+        "model": "49X",
+        "engine": "Detroit DD15",
+        "brakes": "Bendix ADB22X",
+        "vin": "5KJJPWDR3RXFT6642",
+        "vin_tail": "FT6642",
+        "home_hub": "LAS",
+        "preapproval_cents": 0,
+        "roadside_location": "I-15 S · Mile 40 · Las Vegas, NV",
+        "photo": 2,
+        "body": "Dump truck",
+        "duty": "Vocational",
+        "odometer": 67340,
+        "service_at": 70000,
+        "mpg": 4.7
+      },
+      {
+        "unit_number": "8051",
+        "year": 2023,
+        "make": "Kenworth",
+        "model": "T880",
+        "engine": "PACCAR MX-13",
+        "brakes": "Bendix ADB22X",
+        "vin": "1NKZX4TX1PXFT8051",
+        "vin_tail": "FT8051",
+        "home_hub": "ABQ",
+        "preapproval_cents": 30000,
+        "roadside_location": "I-25 N · Mile 227 · Albuquerque, NM",
+        "photo": 6,
+        "body": "Concrete mixer",
+        "duty": "Vocational",
+        "odometer": 136555,
+        "service_at": 139000,
+        "mpg": 4.5
       }
     ],
-    "hub_ids": ["PHX", "DAL"],
+    "hub_ids": [
+      "PHX",
+      "DAL",
+      "SEA",
+      "PDX",
+      "OAK",
+      "ONT",
+      "LAS",
+      "SLC",
+      "DEN",
+      "ABQ",
+      "ELP",
+      "AMA",
+      "OKC",
+      "FTW",
+      "SAT",
+      "HOU",
+      "MCI",
+      "OMA",
+      "MSP",
+      "CHI"
+    ],
     "catalog": [
       {
         "sku": "P582506"
@@ -201,6 +579,24 @@
       },
       {
         "sku": "CA5790"
+      },
+      {
+        "sku": "LF14000NN"
+      },
+      {
+        "sku": "1948921PE"
+      },
+      {
+        "sku": "P550812"
+      },
+      {
+        "sku": "P559000"
+      },
+      {
+        "sku": "P643132"
+      },
+      {
+        "sku": "P629641"
       }
     ]
   }

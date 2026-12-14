@@ -22,8 +22,16 @@ import { QuoteCard } from "./QuoteCard";
 import { AssistantIcon, Roadside } from "./Visuals";
 import { Scanner } from "./Scanner";
 import { PopularParts, Starters, ListingChoices } from "./PartCards";
+import type { DriverTopic, TripRequest } from "@/agent/contracts";
 import type { OrderLine } from "@/mock/worklist";
 
+const driverTopics: Record<DriverTopic, string> = {
+  map: "Open hub map",
+  garage: "Open garage",
+  trip: "Open trip planner",
+  check: "Start pre-trip check",
+  service: "Open service log",
+};
 function Choices({
   matches,
   onAsk,
@@ -107,6 +115,8 @@ export function Assistant({
   onBrowse,
   onEdit,
   onSwitchHub,
+  onMap,
+  onDriver,
   onReview,
   onQuick,
   onDocument,
@@ -127,6 +137,8 @@ export function Assistant({
   onBrowse: () => void;
   onEdit: () => void;
   onSwitchHub: (hubId: string, sku: string) => void;
+  onMap: (sku: string) => void;
+  onDriver: (topic: DriverTopic, trip?: TripRequest) => void;
   onReview: (turn: Turn) => void;
   onQuick: (part: Part, details?: boolean) => void;
   onDocument: (order: DemoOrder, archived?: boolean) => void;
@@ -256,6 +268,7 @@ export function Assistant({
                       busy={Boolean(status)}
                       onRefresh={() => submit(currentQuote.part.sku)}
                       onSwitchHub={onSwitchHub}
+                      onMap={onMap}
                       onReview={() => onReview(turn)}
                       onQuick={onQuick}
                       onEdit={onEdit}
@@ -289,6 +302,15 @@ export function Assistant({
                   {turn === last && topic && (
                     <div className="choices">
                       <div>
+                        {topic in driverTopics && (
+                          <button
+                            type="button"
+                            className="primary"
+                            onClick={() => onDriver(topic as DriverTopic, turn.answer.trip)}
+                          >
+                            {driverTopics[topic as DriverTopic]} <ArrowUpRight size={17} />
+                          </button>
+                        )}
                         {topic === "orders" && (
                           <button type="button" className="secondary" onClick={onOrders}>
                             <Package size={16} />
@@ -316,7 +338,8 @@ export function Assistant({
                             Show parts requiring approval
                           </button>
                         ) : (
-                          topic !== "orders" && (
+                          topic !== "orders" &&
+                          !(topic in driverTopics) && (
                             <button
                               type="button"
                               className="secondary"

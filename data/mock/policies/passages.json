@@ -2,7 +2,7 @@
   {
     "company_id": "summit",
     "document_id": "SF-MAINT-01",
-    "version": "1.0",
+    "version": "1.1",
     "sections": [
       {
         "section": "1.1",
@@ -38,6 +38,26 @@
         "section": "3.2",
         "category": "fuel_filter",
         "excerpt": "Summit covers 100% of a replacement fuel filter for routine service."
+      },
+      {
+        "section": "4.1",
+        "category": "wipers",
+        "excerpt": "Summit covers 100% of a replacement wiper blade for routine wear."
+      },
+      {
+        "section": "4.2",
+        "category": "dryer",
+        "excerpt": "Summit covers 80% of an approved air dryer cartridge replacement."
+      },
+      {
+        "section": "4.3",
+        "category": "def",
+        "excerpt": "Summit covers 100% of a sealed diesel exhaust fluid container."
+      },
+      {
+        "section": "4.4",
+        "category": "tire",
+        "excerpt": "Steer tire replacements require fleet manager approval before ordering. The driver share is determined at review."
       }
     ],
     "format": "markdown"

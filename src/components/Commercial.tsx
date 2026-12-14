@@ -62,7 +62,7 @@ export function PartDetails({ part, open = false }: { part: Part; open?: boolean
           </div>
           <div>
             <dt>Catalog warranty</dt>
-            <dd>{part.warranty_months} months</dd>
+            <dd>{part.warranty_months ? `${part.warranty_months} months` : "Consumable · none"}</dd>
           </div>
           <div>
             <dt>Core charge</dt>

@@ -20,8 +20,15 @@ test("only the selected company's prices, SKUs, hubs and policy are in its snaps
   const b = requiredRecord(selectDemo(data, { company_id: "pioneer" }));
   assert.equal(a.fleet.parts[0].price_cents, 4295);
   assert.equal(b.fleet.parts[0].price_cents, 4895);
-  assert.deepEqual(a.fleet.parts[0].stock, { DAL: 18, FTW: 4, HOU: 6, MEM: 5 });
-  assert.deepEqual(b.fleet.parts[0].stock, { PHX: 8, DAL: 18 });
+  assert.deepEqual(Object.keys(a.fleet.parts[0].stock), companies[0].hub_ids);
+  assert.deepEqual(Object.keys(b.fleet.parts[0].stock), companies[1].hub_ids);
+  assert.deepEqual(
+    Object.entries(a.fleet.parts[0].stock).slice(0, 4),
+    Object.entries({ DAL: 18, FTW: 4, HOU: 6, MEM: 5 }),
+  );
+  assert.deepEqual(Object.entries(b.fleet.parts[0].stock).slice(0, 2), Object.entries({ PHX: 8, DAL: 18 }));
+  assert.equal(a.fleet.parts[0].stock.PHX, undefined);
+  assert.equal(b.fleet.parts[0].stock.MEM, undefined);
   assert.doesNotMatch(JSON.stringify(a), /PT-SERVICE-02|8600203|Pioneer covers/);
   assert.doesNotMatch(JSON.stringify(b), /SF-MAINT-01|P582831|Summit covers/);
 });

@@ -17,6 +17,7 @@ export function restoreOrders(fleet: DemoFleet, records: unknown): DemoOrder[] {
       o.company_id !== fleet.company_id ||
       orders.some((prior) => prior.id === o.id) ||
       o.updated_at < o.created_at ||
+      (o.received_at !== undefined && (o.status !== "confirmed" || o.received_at < o.updated_at)) ||
       !!o.priority !== !!o.destination
     )
       continue;

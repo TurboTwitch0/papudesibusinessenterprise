@@ -44,4 +44,5 @@ export const record = selection.extend({
     .optional(),
   created_at: stamp,
   updated_at: stamp,
+  received_at: stamp.optional(),
 });
